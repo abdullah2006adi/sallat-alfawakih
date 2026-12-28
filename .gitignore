@@ -1,0 +1,9 @@
+node_modules/
+.vite/
+work/
+release/
+# الملفات الأصلية الثقيلة تبقى على القرص، وسجلها في Docs/ASSET_MANIFEST.md
+Assets/Source/**
+!Assets/Source/.gitkeep
+*.blend1
+*.log
