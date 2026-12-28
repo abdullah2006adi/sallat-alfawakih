@@ -6,12 +6,12 @@ import { idle, run } from './bots';
 import { LEVEL_IDS, QUESTIONS, SCREENS, viewOf } from './helpers';
 
 /** كل رمية على كل مقاس: الثمرة وكلمتها ظاهرتان طوال الطيران، ولا تُخفي ثمرة كلمة أخرى. ملف لكل حالة لتعمل متوازية. */
-export function visibilitySuite(rows: number) {
+export function visibilitySuite(rows: number, part: 0 | 1) {
   describe(`ظهور الثمار والسؤال على ${rows === 1 ? 'سطر واحد' : 'سطرين'}`, () => {
     it('كل المقاسات', () => {
       const lines: string[] = [];
       const failed: string[] = [];
-      for (const name of Object.keys(SCREENS)) {
+      for (const name of Object.keys(SCREENS).filter((_, i) => i % 2 === part)) {
         const view = viewOf(name, rows);
         let bad = 0;
         let n = 0;

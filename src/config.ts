@@ -112,7 +112,7 @@ export interface ThrowerConfig {
 // مواضع الرجال مأخوذة من الصورة 02-scene-clean
 export const THROWERS: ThrowerConfig[] = [
   {
-    id: 'youth', x: -1.87, z: -6.6, height: 1.7, release: { x: 0.02, y: 1.52, z: 0.5 },
+    id: 'youth', x: -1.87, z: -6.6, height: 1.7, release: { x: 0.03, y: 1.46, z: 0.76 },
     slots: [
       { source: 'tree', x: -0.16, y: 1.94, z: 0.22 },
       { source: 'tree', x: -0.5, y: 1.72, z: 0.16 },
@@ -120,21 +120,21 @@ export const THROWERS: ThrowerConfig[] = [
     ],
   },
   {
-    id: 'farmer', x: 0.02, z: -6.3, height: 1.76, release: { x: -0.26, y: 1.7, z: 0.52 },
+    id: 'farmer', x: 0.02, z: -6.3, height: 1.76, release: { x: -0.24, y: 1.66, z: 0.76 },
     slots: [
       { source: 'tree', x: -0.32, y: 2.0, z: 0.2 },
       { source: 'tree', x: -0.62, y: 1.84, z: 0.1 },
-      { source: 'ground', x: -0.48, y: 0, z: 0.24 },
-      { source: 'ground', x: 0.32, y: 0, z: 0.42 },
+      { source: 'ground', x: -0.4, y: 0, z: 0.36 },
+      { source: 'ground', x: 0.26, y: 0, z: 0.5 },
     ],
   },
   {
-    id: 'elder', x: 1.76, z: -6.5, height: 1.72, release: { x: -0.24, y: 1.6, z: 0.5 },
+    id: 'elder', x: 1.76, z: -6.5, height: 1.72, release: { x: -0.26, y: 1.57, z: 0.74 },
     slots: [
       { source: 'tree', x: -0.34, y: 1.88, z: 0.22 },
-      { source: 'ground', x: -0.5, y: 0, z: 0.2 },
-      { source: 'ground', x: -0.82, y: 0, z: 0.02 },
-      { source: 'ground', x: 0.3, y: 0, z: 0.42 },
+      { source: 'ground', x: -0.46, y: 0, z: 0.3 },
+      { source: 'ground', x: -0.12, y: 0, z: 0.52 },
+      { source: 'ground', x: 0.27, y: 0, z: 0.42 },
     ],
   },
 ];

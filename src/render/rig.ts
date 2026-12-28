@@ -1,7 +1,7 @@
 // هيكل الرجل: يحسب مواضع المفاصل من وصف بسيط للوقفة (الحوض، والصدر، وراحتا اليدين، والقدمان، والنظر)، ثم يطبقها على العظام.
 // كل دوران هنا فرقٌ عن وضع الراحة في فضاء الرجل، فلا يهم اتجاه محاور العظام في الملف.
 import * as THREE from 'three';
-import { clamp, lerp, rad, smooth } from '../core/math';
+import { clamp, rad, smooth } from '../core/math';
 
 export const JOINTS = [
   'pelvis', 'spine', 'chest', 'neck', 'head',
@@ -12,7 +12,7 @@ export const JOINTS = [
 export type Joint = (typeof JOINTS)[number];
 export type Side = 'L' | 'R';
 
-const PARENT: Record<Joint, Joint | null> = {
+export const PARENT: Record<Joint, Joint | null> = {
   pelvis: null, spine: 'pelvis', chest: 'spine', neck: 'chest', head: 'neck',
   clavL: 'chest', upperArmL: 'clavL', foreArmL: 'upperArmL', handL: 'foreArmL', fingersL: 'handL', thumbL: 'handL',
   clavR: 'chest', upperArmR: 'clavR', foreArmR: 'upperArmR', handR: 'foreArmR', fingersR: 'handR', thumbR: 'handR',
@@ -23,7 +23,6 @@ const PARENT: Record<Joint, Joint | null> = {
 export interface ManData {
   height: number;
   joints: Record<string, number[]>;
-  eyes: { L: number[]; R: number[] };
   palm: Record<Side, { pos: number[]; normal: number[] }>;
 }
 
@@ -34,6 +33,7 @@ export interface HandPose {
   pole: THREE.Vector3; // الجهة التي يبرز إليها المرفق
   curl: number; // انقباض الأصابع: 0 كوضع الراحة، و1 قبضة
 }
+export const newHand = (): HandPose => ({ palm: new THREE.Vector3(), normal: new THREE.Vector3(), fingers: new THREE.Vector3(), pole: new THREE.Vector3(), curl: 0 });
 
 export class Pose {
   shift = new THREE.Vector3(); // إزاحة الحوض
@@ -43,11 +43,11 @@ export class Pose {
   nod = 0;
   tilt = 0;
   heel = { L: 0, R: 0 };
+  foot = { L: new THREE.Vector3(), R: new THREE.Vector3() }; // نقل القدم عن موضعها
   shrug = 0;
-  L = hand();
-  R = hand();
+  L = newHand();
+  R = newHand();
 }
-const hand = (): HandPose => ({ palm: new THREE.Vector3(), normal: new THREE.Vector3(), fingers: new THREE.Vector3(), pole: new THREE.Vector3(), curl: 0 });
 
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
@@ -84,6 +84,8 @@ export class Rig {
   readonly pos = {} as Record<Joint, THREE.Vector3>;
   readonly rot = {} as Record<Joint, THREE.Quaternion>;
   readonly palmRest: Record<Side, THREE.Vector3>;
+  /** كم ينقص الذراع لتبلغ هدفها. السالب: الهدف في المتناول. */
+  readonly miss: Record<Side, number> = { L: 0, R: 0 };
   private readonly normalRest: Record<Side, THREE.Vector3>;
   private readonly poleRest = {} as Record<Side, THREE.Vector3>;
   private readonly bones = new Map<Joint, { bone: THREE.Object3D; restQ: THREE.Quaternion; parentQ: THREE.Quaternion }>();
@@ -132,12 +134,18 @@ export class Rig {
   }
 
   /** وضع اليد حين تتدلى الذراع كما في الراحة، تابعةً للصدر. */
-  hang(s: Side, chestPos: THREE.Vector3, chestRot: THREE.Quaternion, out: HandPose) {
-    const c = this.rest.chest;
-    out.palm.copy(this.palmRest[s]).sub(c).applyQuaternion(chestRot).add(chestPos);
-    out.normal.copy(this.normalRest[s]).applyQuaternion(chestRot);
-    out.fingers.copy(this.rest[`fingers${s}`]).sub(this.rest[`hand${s}`]).normalize().applyQuaternion(chestRot);
-    out.pole.copy(this.poleRest[s]).applyQuaternion(chestRot);
+  hang(s: Side, out: HandPose) {
+    const q = this.rot.chest;
+    out.palm.copy(this.palmRest[s]).sub(this.rest.chest).applyQuaternion(q).add(this.pos.chest);
+    out.normal.copy(this.normalRest[s]).applyQuaternion(q);
+    out.fingers.copy(this.rest[`fingers${s}`]).sub(this.rest[`hand${s}`]).normalize().applyQuaternion(q);
+    out.pole.copy(this.poleRest[s]).applyQuaternion(q);
+    out.curl = 0;
+  }
+
+  /** موضع الكتف التابع للصدر، قبل حركة الترقوة. */
+  shoulder(s: Side, out: THREE.Vector3): THREE.Vector3 {
+    return out.copy(this.rest[`upperArm${s}`]).sub(this.rest.chest).applyQuaternion(this.rot.chest).add(this.pos.chest);
   }
 
   /** الجذع أولاً، لأن وضع اليدين قد يُطلب نسبةً إليه. */
@@ -157,8 +165,8 @@ export class Rig {
     this.solveHead(p);
     this.solveArm('L', p.L, p.shrug);
     this.solveArm('R', p.R, p.shrug);
-    this.solveLeg('L', p.heel.L);
-    this.solveLeg('R', p.heel.R);
+    this.solveLeg('L', p.heel.L, p.foot.L);
+    this.solveLeg('R', p.heel.R, p.foot.R);
   }
 
   private fk(j: Joint) {
@@ -178,7 +186,7 @@ export class Rig {
     rot.head.copy(rot.chest).multiply(q2);
   }
 
-  private solveArm(s: Side, h: HandPose, shrug: number) {
+  solveArm(s: Side, h: HandPose, shrug: number) {
     const { pos, rot, rest } = this;
     const clav = `clav${s}` as const;
     const upper = `upperArm${s}` as const;
@@ -199,28 +207,28 @@ export class Rig {
     const fingersRest = v1.copy(rest[`fingers${s}`]).sub(rest[wrist]).normalize();
     basis(fingersRest, this.normalRest[s], q1);
     basis(v2.copy(h.fingers).normalize(), h.normal, rot[wrist]).multiply(q1.invert());
-    const target = v1.copy(this.palmRest[s]).sub(rest[wrist]).applyQuaternion(rot[wrist]).negate().add(h.palm);
+    const target = v1.copy(this.palmRest[s]).sub(rest[wrist]).applyQuaternion(rot[wrist]).negate().add(h.palm).clone();
+    this.miss[s] = target.distanceTo(pos[upper]) - 0.998 * (rest[fore].distanceTo(rest[upper]) + rest[wrist].distanceTo(rest[fore]));
     this.limb(upper, fore, wrist, target, h.pole, this.poleRest[s]);
 
     // نصف التواء الكف يُوزَّع على الساعد، فلا يلتوي الرسغ وحده
     const axis = v1.copy(rest[wrist]).sub(rest[fore]).normalize();
     const rel = q1.copy(rot[fore]).invert().multiply(rot[wrist]);
-    const tw = q2.set(axis.x, axis.y, axis.z, 0);
     const d = rel.x * axis.x + rel.y * axis.y + rel.z * axis.z;
-    tw.set(axis.x * d, axis.y * d, axis.z * d, rel.w).normalize();
+    const tw = q2.set(axis.x * d, axis.y * d, axis.z * d, rel.w).normalize();
     if (tw.w < 0) tw.set(-tw.x, -tw.y, -tw.z, -tw.w);
     rot[fore].multiply(q3.copy(IDENT).slerp(tw, 0.55));
 
     // الأصابع تنقبض حول محور عمودي على اتجاهها وعلى الراحة
-    const hinge = v2.crossVectors(fingersRest.copy(rest[`fingers${s}`]).sub(rest[wrist]).normalize(), this.normalRest[s]).normalize();
+    const hinge = v2.crossVectors(v1.copy(rest[`fingers${s}`]).sub(rest[wrist]).normalize(), this.normalRest[s]).normalize();
     for (const f of [`fingers${s}`, `thumb${s}`] as const) {
       this.fk(f);
       rot[f].copy(rot[wrist]).multiply(q2.setFromAxisAngle(hinge, h.curl * (f.startsWith('thumb') ? 0.35 : 0.95)));
     }
   }
 
-  private solveLeg(s: Side, heel: number) {
-    const { pos, rot, rest } = this;
+  private solveLeg(s: Side, heel: number, off: THREE.Vector3) {
+    const { rot, rest } = this;
     const thigh = `thigh${s}` as const;
     const shin = `shin${s}` as const;
     const foot = `foot${s}` as const;
@@ -228,10 +236,9 @@ export class Rig {
     // رفع الكعب دوران حول مقدمة القدم الثابتة على الأرض
     const toe = v1.set(rest[foot].x, 0.02, rest[foot].z + 0.13);
     rot[foot].setFromAxisAngle(X, heel);
-    const ankle = v2.copy(rest[foot]).sub(toe).applyQuaternion(rot[foot]).add(toe);
-    const pole = v3.set((s === 'L' ? 1 : -1) * 0.22, 0, 1).clone();
-    this.limb(thigh, shin, foot, ankle.clone(), pole, pole, true);
-    void pos;
+    const ankle = v2.copy(rest[foot]).sub(toe).applyQuaternion(rot[foot]).add(toe).add(off).clone();
+    const pole = new THREE.Vector3((s === 'L' ? 1 : -1) * 0.22, 0, 1);
+    this.limb(thigh, shin, foot, ankle, pole, pole, true);
   }
 
   /** حل طرف من عظمتين: المفصل الأوسط يبرز إلى جهة pole. لا يغيّر دوران نهايته. */
@@ -239,8 +246,7 @@ export class Rig {
     const { pos, rot, rest } = this;
     const l1 = rest[b].distanceTo(rest[a]);
     const l2 = rest[c].distanceTo(rest[b]);
-    const goal = target.clone();
-    const dir = goal.clone().sub(pos[a]);
+    const dir = target.clone().sub(pos[a]);
     const far = dir.length();
     const max = (l1 + l2) * (leg ? 0.9995 : 0.998);
     const d = clamp(far, Math.abs(l1 - l2) + 0.02, max);
@@ -259,6 +265,12 @@ export class Rig {
     segment(b, b, c);
   }
 
+  /** موضع الراحة بعد الحل. */
+  palm(s: Side, out: THREE.Vector3): THREE.Vector3 {
+    const wrist = `hand${s}` as const;
+    return out.copy(this.palmRest[s]).sub(this.rest[wrist]).applyQuaternion(this.rot[wrist]).add(this.pos[wrist]);
+  }
+
   apply() {
     for (const [j, b] of this.bones) {
       const parent = PARENT[j];
@@ -270,28 +282,45 @@ export class Rig {
   }
 }
 
-/** منحنى يمر بكل النقاط بلا تجاوز لها: يبطئ عند القمم كحركة الجسم. النقاط: [زمن، قيمة]. */
-export function curve(keys: readonly (readonly [number, number])[], t: number): number {
-  const n = keys.length;
-  if (t <= keys[0][0]) return keys[0][1];
-  if (t >= keys[n - 1][0]) return keys[n - 1][1];
-  let i = 0;
-  while (t > keys[i + 1][0]) i++;
-  const slope = (k: number) => (k < 0 || k >= n - 1 ? 0 : (keys[k + 1][1] - keys[k][1]) / Math.max(1e-4, keys[k + 1][0] - keys[k][0]));
-  const tangent = (k: number) => {
-    if (k === 0 || k === n - 1) return 0;
-    const a = slope(k - 1);
-    const b = slope(k);
-    if (a * b <= 0) return 0;
-    const ha = keys[k][0] - keys[k - 1][0];
-    const hb = keys[k + 1][0] - keys[k][0];
-    return (3 * (ha + hb)) / ((2 * hb + ha) / a + (hb + 2 * ha) / b);
-  };
-  const h = keys[i + 1][0] - keys[i][0];
-  const u = (t - keys[i][0]) / h;
-  const u2 = u * u;
-  const u3 = u2 * u;
-  return (2 * u3 - 3 * u2 + 1) * keys[i][1] + (u3 - 2 * u2 + u) * h * tangent(i) + (-2 * u3 + 3 * u2) * keys[i + 1][1] + (u3 - u2) * h * tangent(i + 1);
+/** مسار متعدد القيم يمر بكل نقاطه بلا تجاوز لها، ويبطئ عند القمم كحركة الجسم. */
+export class Track {
+  private readonly m: number[][];
+  /** lag تأخير كل قيمة عن غيرها: يسبق الحوض، ثم الصدر، ثم الذراع. */
+  constructor(readonly t: number[], readonly v: number[][], private readonly lag: number[] = []) {
+    const n = t.length;
+    const dims = v[0].length;
+    this.m = v.map(() => new Array(dims).fill(0));
+    for (let k = 1; k < n - 1; k++) {
+      const ha = t[k] - t[k - 1];
+      const hb = t[k + 1] - t[k];
+      for (let d = 0; d < dims; d++) {
+        const a = (v[k][d] - v[k - 1][d]) / ha;
+        const b = (v[k + 1][d] - v[k][d]) / hb;
+        if (a * b > 0) this.m[k][d] = (3 * (ha + hb)) / ((2 * hb + ha) / a + (hb + 2 * ha) / b);
+      }
+    }
+  }
+
+  at(time: number, out: number[]): number[] {
+    const { t, v, m } = this;
+    const last = t.length - 1;
+    for (let d = 0; d < v[0].length; d++) {
+      const x = time - (this.lag[d] ?? 0);
+      if (x <= t[0]) out[d] = v[0][d];
+      else if (x >= t[last]) out[d] = v[last][d];
+      else {
+        let i = 0;
+        while (x > t[i + 1]) i++;
+        out[d] = hermite(v[i][d], v[i + 1][d], m[i][d], m[i + 1][d], t[i + 1] - t[i], (x - t[i]) / (t[i + 1] - t[i]));
+      }
+    }
+    return out;
+  }
 }
 
-export { lerp };
+/** منحنى بين قيمتين بسرعتين معلومتين. h المدة، وu من 0 إلى 1. */
+export function hermite(a: number, b: number, va: number, vb: number, h: number, u: number): number {
+  const u2 = u * u;
+  const u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * h * va + (-2 * u3 + 3 * u2) * b + (u3 - u2) * h * vb;
+}

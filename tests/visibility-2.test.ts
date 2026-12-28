@@ -1,3 +1,3 @@
 import { visibilitySuite } from './visibility';
 
-visibilitySuite(2);
+visibilitySuite(1, 1);

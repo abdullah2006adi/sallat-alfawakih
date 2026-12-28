@@ -1,0 +1,323 @@
+// السلة واليدان، والثمار المتجمعة فيها. الموضع من المنطق مباشرة، وما هنا ميلٌ واهتزاز وتظليل فقط.
+import * as THREE from 'three';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { BASKET, CAMERA } from '../config';
+import { FRUITS, type FruitKind } from '../core/fruits';
+import { clamp, lerp, rad, smooth, type V3 } from '../core/math';
+import { bowl, shadeInBowl } from './bowl';
+import type { FruitKit, LiveFruit } from './fruit';
+import { SUN } from './light';
+
+export interface BasketData {
+  restTiltDeg: number;
+  inner: { y: number; a: number; b: number }[]; // تجويف السلة من الفوهة إلى القاع
+  rim: { a: number; b: number; r: number };
+  wrist: Record<'L' | 'R', number[]>;
+  arm: Record<'L' | 'R', number[]>; // من الرسغ إلى المرفق
+}
+
+interface Item {
+  kind: FruitKind;
+  mesh: THREE.Mesh;
+  p: THREE.Vector3;
+  v: THREE.Vector3;
+  spin: THREE.Vector3;
+  r: number;
+  rEnd: number;
+  age: number;
+  live: LiveFruit | null; // الثمرة بكلمتها حتى تتلاشى الكلمة
+}
+
+const a1 = new THREE.Vector3();
+const a2 = new THREE.Vector3();
+const a3 = new THREE.Vector3();
+const q1 = new THREE.Quaternion();
+const q2 = new THREE.Quaternion();
+
+/** كومة الثمار: كرات خفيفة تتدافع داخل التجويف، وتتأثر بتسارع السلة وميلها. */
+export class Pile {
+  readonly items: Item[] = [];
+  private readonly materials = new Map<FruitKind, THREE.Material>();
+  constructor(private readonly group: THREE.Object3D, private readonly inner: BasketData['inner'], private readonly kit: FruitKit) {}
+
+  private at(y: number): { a: number; b: number } {
+    const s = this.inner;
+    if (y >= s[0].y) return s[0];
+    for (let i = 1; i < s.length; i++) {
+      if (y < s[i].y) continue;
+      const t = (y - s[i].y) / (s[i - 1].y - s[i].y);
+      return { a: lerp(s[i].a, s[i - 1].a, t), b: lerp(s[i].b, s[i - 1].b, t) };
+    }
+    return s[s.length - 1];
+  }
+
+  private material(kind: FruitKind): THREE.Material {
+    let m = this.materials.get(kind);
+    if (!m) {
+      m = (this.kit.plain(kind).material as THREE.Material).clone();
+      m.onBeforeCompile = (s) => shadeInBowl(s, '1.0');
+      m.customProgramCacheKey = () => 'pile-fruit';
+      this.materials.set(kind, m);
+    }
+    return m;
+  }
+
+  /** p وv في فضاء السلة. الثمرة تصل بحجم الطيران ثم تعود إلى حجمها الطبيعي. */
+  add(kind: FruitKind, p: THREE.Vector3, v: THREE.Vector3, r: number, q: THREE.Quaternion, live: LiveFruit | null = null) {
+    if (this.items.length >= BASKET.pileMax) this.drop(this.items.shift()!);
+    const mesh = this.kit.plain(kind);
+    mesh.material = this.material(kind);
+    mesh.quaternion.copy(q);
+    mesh.visible = !live;
+    this.group.add(mesh);
+    if (live) this.group.add(live.group);
+    const rEnd = Math.min(FRUITS[kind].natural / 2, 0.078);
+    this.items.push({ kind, mesh, p: p.clone(), v: v.clone(), spin: new THREE.Vector3(3 - 6 * Math.random(), 4 * Math.random() - 2, 3 - 6 * Math.random()), r, rEnd, age: 0, live });
+  }
+
+  private drop(i: Item) {
+    this.group.remove(i.mesh);
+    if (i.live) this.kit.give(i.live);
+    i.live = null;
+  }
+
+  clear() {
+    for (const i of this.items) this.drop(i);
+    this.items.length = 0;
+  }
+
+  /** g: الجاذبية مضافاً إليها عكس تسارع السلة، في فضاء السلة. */
+  step(dt: number, g: THREE.Vector3) {
+    const { items } = this;
+    if (!items.length) return;
+    const floor = this.inner[this.inner.length - 1].y;
+    const h = dt / 2;
+    for (let sub = 0; sub < 2; sub++) {
+      for (const i of items) {
+        i.age += h;
+        i.r = lerp(i.r, i.rEnd, 1 - Math.exp(-h / 0.055));
+        i.v.addScaledVector(g, h).multiplyScalar(Math.exp(-h * 1.6));
+        i.p.addScaledVector(i.v, h);
+      }
+      for (let it = 0; it < 4; it++) {
+        for (let m = 0; m < items.length; m++) {
+          const A = items[m];
+          for (let n = m + 1; n < items.length; n++) {
+            const B = items[n];
+            const d = a1.copy(B.p).sub(A.p);
+            const min = (A.r + B.r) * 0.94;
+            const l2 = d.lengthSq();
+            if (l2 >= min * min || l2 < 1e-9) continue;
+            const l = Math.sqrt(l2);
+            d.multiplyScalar(1 / l);
+            const push = (min - l) * 0.5;
+            const heavyA = A.r ** 3 / (A.r ** 3 + B.r ** 3);
+            A.p.addScaledVector(d, -push * 2 * (1 - heavyA));
+            B.p.addScaledVector(d, push * 2 * heavyA);
+            const rel = a2.copy(B.v).sub(A.v).dot(d);
+            if (rel < 0) {
+              A.v.addScaledVector(d, rel * 0.62 * 2 * (1 - heavyA));
+              B.v.addScaledVector(d, -rel * 0.62 * 2 * heavyA);
+            }
+          }
+          const { a, b } = this.at(A.p.y - A.r * 0.35);
+          const ra = Math.max(0.02, a - A.r * 0.96);
+          const rb = Math.max(0.02, b - A.r * 0.96);
+          const e = Math.hypot(A.p.x / ra, A.p.z / rb);
+          if (e > 1) {
+            const nx = A.p.x / (ra * ra);
+            const nz = A.p.z / (rb * rb);
+            const nl = Math.hypot(nx, nz) || 1;
+            A.p.x /= e;
+            A.p.z /= e;
+            const out = (A.v.x * nx + A.v.z * nz) / nl;
+            if (out > 0) {
+              A.v.x -= (1.25 * out * nx) / nl;
+              A.v.z -= (1.25 * out * nz) / nl;
+            }
+          }
+          if (A.p.y < floor + A.r) {
+            A.p.y = floor + A.r;
+            if (A.v.y < 0) A.v.y *= -0.18;
+            A.v.x *= 0.9;
+            A.v.z *= 0.9;
+          }
+        }
+      }
+    }
+    let top = floor;
+    for (const i of items) {
+      // تتدحرج بقدر حركتها، وتسكن حين تسكن
+      const speed = i.v.length();
+      i.spin.lerp(a1.set(i.v.z / i.r, 0, -i.v.x / i.r), 1 - Math.exp(-dt / 0.12));
+      if (speed < 0.02 && i.age > 0.6) i.spin.multiplyScalar(0.8);
+      const w = i.spin.length();
+      if (w > 0.05) i.mesh.quaternion.premultiply(q1.setFromAxisAngle(a2.copy(i.spin).multiplyScalar(1 / w), Math.min(0.5, w * dt)));
+      i.mesh.position.copy(i.p);
+      i.mesh.scale.setScalar(i.r);
+      if (i.live) {
+        const l = i.live;
+        l.group.position.copy(i.p);
+        l.group.quaternion.copy(i.mesh.quaternion);
+        l.group.scale.setScalar(i.r);
+        l.label = 1 - smooth(i.age / 0.16);
+        l.inBowl = smooth(i.age / 0.14);
+        if (i.age > 0.2) {
+          this.kit.give(l);
+          i.live = null;
+          i.mesh.visible = true;
+        }
+      }
+      top = Math.max(top, i.p.y);
+    }
+    bowl.uBowlSize.value.w = lerp(bowl.uBowlSize.value.w, items.length > 2 ? top - 0.03 : floor - 0.1, 1 - Math.exp(-dt / 0.3));
+  }
+}
+
+export class BasketView {
+  /** أصلها مركز الفوهة. */
+  readonly group = new THREE.Group();
+  readonly pile: Pile;
+  readonly pos = new THREE.Vector3();
+  readonly vel = new THREE.Vector3();
+  private readonly model: THREE.Object3D;
+  private readonly arms: { bone: THREE.Object3D; rest: THREE.Quaternion; dir: THREE.Vector3; wrist: THREE.Vector3; side: number }[] = [];
+  private readonly acc = new THREE.Vector3();
+  private readonly tilt = new THREE.Vector2();
+  private readonly tiltV = new THREE.Vector2();
+  private kick = 0; // هزة الالتقاط إلى أسفل
+  private kickV = 0;
+  private shrink = 0;
+  private started = false;
+
+  constructor(gltf: GLTF, private readonly data: BasketData, kit: FruitKit) {
+    this.model = gltf.scene;
+    this.group.add(this.model);
+    const floor = data.inner[data.inner.length - 1].y;
+    bowl.uBowlSize.value.set(data.inner[0].a, data.inner[0].b, -floor, floor - 0.1);
+    this.pile = new Pile(this.group, data.inner, kit);
+    this.model.updateMatrixWorld(true);
+    this.model.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.frustumCulled = false;
+      if (o.name.startsWith('wicker') || o.parent?.name === 'wicker') this.lineBowl(m);
+    });
+    for (const s of ['L', 'R'] as const) {
+      const bone = this.model.getObjectByName(`foreArm${s}`);
+      if (!bone) continue;
+      this.arms.push({
+        bone,
+        rest: bone.quaternion.clone(),
+        dir: new THREE.Vector3().fromArray(data.arm[s]).normalize(),
+        wrist: new THREE.Vector3().fromArray(data.wrist[s]),
+        side: s === 'L' ? -1 : 1,
+      });
+    }
+  }
+
+  /** يعلّم رؤوس الجدار الداخلي، فيُظلَّل الجوف وحده دون الوجه الخارجي. */
+  private lineBowl(m: THREE.Mesh) {
+    const p = m.geometry.getAttribute('position');
+    const n = m.geometry.getAttribute('normal');
+    const flag = new Float32Array(p.count);
+    const { a, b } = this.data.inner[0];
+    for (let i = 0; i < p.count; i++) {
+      a1.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+      a2.fromBufferAttribute(n, i).transformDirection(m.matrixWorld);
+      const radial = (a2.x * a1.x) / (a * a) + (a2.z * a1.z) / (b * b);
+      const deep = a1.y < this.data.inner[0].y - 0.01;
+      const inside = Math.hypot(a1.x / a, a1.z / b) < 1.03;
+      flag[i] = deep && inside && (radial < 0 || a2.y > 0.5) ? 1 : 0;
+    }
+    m.geometry.setAttribute('aInner', new THREE.BufferAttribute(flag, 1));
+    const mat = m.material as THREE.MeshStandardMaterial;
+    mat.onBeforeCompile = (s) => {
+      shadeInBowl(s, 'vInner');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aInner;\nvarying float vInner;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInner = aInner;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vInner;');
+    };
+    mat.customProgramCacheKey = () => 'wicker';
+    mat.needsUpdate = true;
+  }
+
+  /** هزة الالتقاط: قوة من 0 إلى 1. */
+  bump(force: number) {
+    this.kickV -= 0.55 * force;
+  }
+
+  /** انكماش سريع عند الالتقاط الخاطئ. */
+  flinch() {
+    this.shrink = 1;
+  }
+
+  reset() {
+    this.pile.clear();
+    this.started = false;
+  }
+
+  /** pos: مركز الفوهة بعد الاستيفاء، وreach: نسبة المد. */
+  update(pos: V3, reach: number, scale: number, dt: number, calm: boolean) {
+    const g = this.group;
+    if (!this.started) {
+      this.pos.set(pos.x, pos.y, pos.z);
+      this.vel.set(0, 0, 0);
+      this.started = true;
+    }
+    if (dt > 0) {
+      const v = a1.set(pos.x, pos.y, pos.z).sub(this.pos).divideScalar(dt);
+      const k = 1 - Math.exp(-dt / 0.03);
+      const old = a2.copy(this.vel);
+      this.vel.lerp(v, k);
+      this.acc.lerp(a3.copy(this.vel).sub(old).divideScalar(dt).clampLength(0, 14), 1 - Math.exp(-dt / 0.05));
+    }
+    this.pos.set(pos.x, pos.y, pos.z);
+
+    // ميل مع السرعة بنابض خفيف، لا يؤخر موضع السلة نفسه
+    const max = rad(BASKET.maxTiltDeg) * (calm ? 0.4 : 1);
+    const want = [clamp(-this.vel.x * 0.085, -max, max), clamp(this.vel.y * 0.07 - Math.min(0, this.vel.z) * 0.02, -max, max)];
+    const w = 17;
+    this.tiltV.x += ((want[0] - this.tilt.x) * w * w - this.tiltV.x * 2 * 0.62 * w) * dt;
+    this.tiltV.y += ((want[1] - this.tilt.y) * w * w - this.tiltV.y * 2 * 0.62 * w) * dt;
+    this.tilt.addScaledVector(this.tiltV, dt);
+    this.tilt.x = clamp(this.tilt.x, -max * 1.25, max * 1.25);
+    this.tilt.y = clamp(this.tilt.y, -max * 1.25, max * 1.25);
+
+    this.kickV += (-this.kick * 420 - this.kickV * 24) * dt;
+    this.kick += this.kickV * dt;
+    this.shrink = Math.max(0, this.shrink - dt / 0.3);
+
+    // الفوهة مائلة نحو اللاعب، ويتغير ميلها مع ارتفاع السلة حتى يبقى جوفها ظاهراً
+    const below = Math.atan2(CAMERA.height - pos.y, -pos.z);
+    const open = lerp(rad(22.2 + this.data.restTiltDeg), rad(25), smooth(reach));
+    const back = clamp(open - below, rad(-5), rad(17));
+    g.position.set(pos.x, pos.y + this.kick * 0.5, pos.z);
+    g.rotation.set(back + this.tilt.y + this.kick * 0.6, -pos.x * 0.1, this.tilt.x, 'YXZ');
+    g.scale.setScalar(scale * (1 - 0.075 * Math.sin(Math.PI * smooth(this.shrink))));
+    g.updateMatrixWorld(true);
+
+    bowl.uBowlInv.value.copy(g.matrixWorld).invert();
+    bowl.uBowlSun.value.copy(SUN).transformDirection(bowl.uBowlInv.value);
+
+    // الساعدان يتجهان إلى مرفقين خارج الصورة، فلا تنفصل اليد عن جسم اللاعب
+    for (const arm of this.arms) {
+      const elbow = a1.set(arm.side * 0.37 + pos.x * 0.45, CAMERA.height - 0.47, -0.42).applyMatrix4(bowl.uBowlInv.value);
+      const dir = a2.copy(elbow).sub(arm.wrist).normalize();
+      q1.setFromUnitVectors(arm.dir, dir);
+      const angle = 2 * Math.acos(clamp(Math.abs(q1.w), 0, 1));
+      q2.identity().slerp(q1, Math.min(1, rad(34) / Math.max(angle, 1e-4)) * 0.9);
+      arm.bone.quaternion.copy(q2).multiply(arm.rest);
+    }
+
+    const down = a3.set(0, -5.2, 0).addScaledVector(this.acc, calm ? -0.2 : -0.55);
+    this.pile.step(Math.min(dt, 1 / 30), down.applyQuaternion(q1.copy(g.quaternion).invert()));
+  }
+
+  /** نقطة أو سرعة من المشهد إلى فضاء السلة. */
+  toLocal(p: V3, out: THREE.Vector3): THREE.Vector3 {
+    return out.set(p.x, p.y, p.z).applyMatrix4(bowl.uBowlInv.value);
+  }
+  dirToLocal(v: V3, out: THREE.Vector3): THREE.Vector3 {
+    return out.set(v.x, v.y, v.z).applyQuaternion(q1.copy(this.group.quaternion).invert());
+  }
+}

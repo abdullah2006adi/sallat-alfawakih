@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { FRUIT } from '../config';
 import { FRUITS, KINDS, type FruitKind } from '../core/fruits';
+import { shadeInBowl } from './bowl';
 import { ASPECT, edgeColor, tagTexture, type LabelClass, type Labels } from './label';
 
 /** وصف الشكل بوحدة نصف قطر الطيران، من fruits.json. */
@@ -36,6 +37,7 @@ uniform vec3 uEdge;
 uniform float uCard;   // 1 للبطاقة المستوية، و0 لسطح الثمرة
 uniform float uLabel;
 uniform float uFade;
+uniform float uInBowl;
 float cell(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float grain(vec3 p) {
   vec3 i = floor(p), f = fract(p);
@@ -64,12 +66,13 @@ diffuseColor.rgb = mix(diffuseColor.rgb, word.rgb * 0.6, word.a);`;
 const GLOW = /* glsl */ `
 totalEmissiveRadiance = totalEmissiveRadiance * (1.0 - word.a) + word.rgb * word.a * 0.42 + vec3(1.0, 0.68, 0.24) * burn * 1.6;`;
 
-type Uniforms = Record<'uWord' | 'uBox' | 'uFill' | 'uEdge' | 'uCard' | 'uLabel' | 'uFade', THREE.IUniform>;
+type Uniforms = Record<'uWord' | 'uBox' | 'uFill' | 'uEdge' | 'uCard' | 'uLabel' | 'uFade' | 'uInBowl', THREE.IUniform>;
 
 function live(base: THREE.MeshStandardMaterial, u: Uniforms): THREE.MeshStandardMaterial {
   const m = base.clone();
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
+    shadeInBowl(s, 'uInBowl');
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLocal;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${HEAD}`)
@@ -111,6 +114,7 @@ export class LiveFruit {
       uCard: { value: 0 },
       uLabel: { value: 0 },
       uFade: { value: 0 },
+      uInBowl: { value: 0 },
     };
     this.group.add(new THREE.Mesh(data.geometry, live(data.plain, this.u)));
     if (!isCard) return;
@@ -134,6 +138,11 @@ export class LiveFruit {
     this.tag.visible = v > 0.02;
     const s = 0.4 + 0.6 * v;
     this.tag.scale.set(this.box.w * 1.12 * s, this.box.h * 1.18 * s, this.box.w);
+  }
+
+  /** دخولها السلة من 0 إلى 1، فتدخل في ظلها. */
+  set inBowl(v: number) {
+    this.u.uInBowl.value = v;
   }
 
   /** ذوبان الثمرة من 0 إلى 1. */
@@ -181,6 +190,7 @@ export class FruitKit {
     const f = this.idle.get(kind)!.pop() ?? new LiveFruit(kind, this.kinds[kind], this.labels, this.card);
     f.label = 0;
     f.fade = 0;
+    f.inBowl = 0;
     return f;
   }
 
