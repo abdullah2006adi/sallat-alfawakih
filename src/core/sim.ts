@@ -1,5 +1,5 @@
 // المحاكاة: القواعد والمؤقت ومدير الرمي والالتقاط. لا رسم هنا ولا صوت، فهي تعمل كما هي في الاختبارات وفي اللعبة.
-import { BASKET, FRUIT, LEVELS, ROUND, THROW, THROWERS, type Level, type LevelConfig } from '../config';
+import { BASKET, FRUIT, LEVELS, ROUND, THROW, THROWERS, type Level, type LevelConfig, type SlotConfig } from '../config';
 import { arcAt, arcVelocity, arcVisible, makeArc, wordHidden, type Arc } from './ballistics';
 import { Basket } from './basket';
 import { FRUITS, isLong, KINDS, type FruitKind } from './fruits';
@@ -16,7 +16,7 @@ export interface ThrowPlan {
   thrower: number;
   style: ThrowStyle;
   kind: FruitKind;
-  source: 'tree' | 'ground';
+  slot: number; // موضعها من مخزون الرامي
   question: number;
   radius: number;
   pickAt: number;
@@ -27,6 +27,7 @@ export interface ThrowPlan {
   correct: boolean;
   start: V3;
   arc: Arc | null;
+  waits: number; // مرات تأجيلها حتى لا تحجب كلمة أخرى
   state: 'planned' | 'grabbed' | 'revealed' | 'released' | 'cancelled';
 }
 
@@ -44,6 +45,11 @@ export interface Flight {
   off: { x: number; y: number };
   state: 'flying' | 'caught' | 'bounced' | 'missed' | 'cancelled';
   doneAt: number; // لحظة مغادرة حالة الطيران
+}
+
+/** ثمرة حية قرب الرامي: ما يراه اللاعب على الغصن أو الأرض هو نفسه ما يُقطف ويُرمى. */
+export interface StockSlot extends SlotConfig {
+  kind: FruitKind;
 }
 
 export interface QuestionState {
@@ -114,6 +120,7 @@ export class Sim {
   readonly events: SimEvent[] = [];
   readonly plans: ThrowPlan[] = [];
   readonly flights: Flight[] = [];
+  readonly stock: StockSlot[][];
   readonly input = { x: 0, y: 0, held: false };
 
   view: View;
@@ -134,6 +141,7 @@ export class Sim {
   private lastRight = { x: 0, y: 0, at: -99 };
   private lastBy: number[] = THROWERS.map((_, i) => -90 - i);
   private lastKinds: FruitKind[] = [];
+  private lastSlot: number[] = THROWERS.map(() => -1);
   private lastStyle: number[] = THROWERS.map(() => -1);
   private shownTick = 99;
   private shownCount = 99;
@@ -151,6 +159,8 @@ export class Sim {
     this.secondsTotal = roundSeconds(o.questions, o.level, o.seconds ?? null);
     this.timeLeft = this.secondsTotal;
     this.basket = new Basket(o.view);
+    this.stock = THROWERS.map((c) => c.slots.map((s) => ({ ...s, kind: '' as FruitKind })));
+    this.stock.forEach((slots, i) => slots.forEach((_, k) => this.refill(i, k)));
     this.input.y = this.basket.sy.x;
     this.nextRelease = ROUND.countdown + ROUND.firstThrowDelay;
   }
@@ -303,9 +313,9 @@ export class Sim {
     const left = st.q.correct.filter((x) => !st.got.has(x));
     const pool = this.rng.next() < this.cfg.correctRatio && left.length ? left : st.q.wrong;
     const long = isLong(this.rng.pick(pool));
-    const kind = this.pickKind(thrower, long);
-    const info = FRUITS[kind];
-    const radius = lerp(this.view.dMin, this.view.dMax, info.size) / 2;
+    const slot = this.pickSlot(thrower, long);
+    const kind = this.stock[thrower][slot].kind;
+    const radius = lerp(this.view.dMin, this.view.dMax, FRUITS[kind].size) / 2;
     const style = this.pickStyle(thrower, radius);
     const start = releasePoint(thrower, style);
     const pickAt = Math.max(this.time, releaseAt - THROW.lead);
@@ -315,7 +325,7 @@ export class Sim {
       thrower,
       style,
       kind,
-      source: info.source,
+      slot,
       question: qi,
       radius,
       pickAt,
@@ -326,6 +336,7 @@ export class Sim {
       correct: false,
       start,
       arc: null,
+      waits: 0,
       state: 'planned',
     };
   }
@@ -341,17 +352,26 @@ export class Sim {
     return free[free.length - 1];
   }
 
-  private pickKind(thrower: number, long: boolean): FruitKind {
-    // الشاب يقطف من الشجرة، والشيخ يلتقط من الأرض غالباً، والأوسط يفعل الأمرين
-    const treeShare = [1, 0.55, 0.3][thrower];
-    const source = this.rng.next() < treeShare ? 'tree' : 'ground';
-    const fits = (k: FruitKind) => !long || FRUITS[k].wide;
-    let list = KINDS.filter((k) => FRUITS[k].source === source && fits(k) && !this.lastKinds.includes(k));
-    if (!list.length) list = KINDS.filter((k) => FRUITS[k].source === source && fits(k));
-    const kind = this.rng.pick(list);
-    this.lastKinds.push(kind);
+  private pickSlot(thrower: number, long: boolean): number {
+    const mine = this.stock[thrower];
+    const all = mine.map((_, i) => i);
+    const fits = all.filter((i) => !long || FRUITS[mine[i].kind].wide);
+    const fresh = fits.filter((i) => i !== this.lastSlot[thrower]);
+    const varied = fresh.filter((i) => !this.lastKinds.includes(mine[i].kind));
+    const slot = this.rng.pick([varied, fresh, fits, all].find((l) => l.length)!);
+    this.lastSlot[thrower] = slot;
+    this.lastKinds.push(mine[slot].kind);
     if (this.lastKinds.length > 3) this.lastKinds.shift();
-    return kind;
+    return slot;
+  }
+
+  /** تنبت مكان المقطوفة ثمرة من نوع آخر، ويبقى عند كل رجل ثمرة عريضة جاهزة للكلمات الطويلة. */
+  private refill(thrower: number, slot: number) {
+    const mine = this.stock[thrower];
+    const rest = mine.filter((_, k) => k !== slot).map((s) => s.kind);
+    let list = KINDS.filter((k) => FRUITS[k].source === mine[slot].source && k !== mine[slot].kind && !rest.includes(k));
+    if (!rest.some((k) => k && FRUITS[k].wide)) list = list.filter((k) => FRUITS[k].wide);
+    mine[slot].kind = this.rng.pick(list);
   }
 
   /** لا تتكرر الرمية نفسها من الرجل نفسه، ولا تُختار رمية تنطلق من خلف الواجهة. */
@@ -368,6 +388,7 @@ export class Sim {
       const p = this.plans[i];
       if (p.state === 'planned' && this.time >= p.grabAt) {
         p.state = 'grabbed';
+        this.refill(p.thrower, p.slot);
         this.events.push({ type: 'grab', plan: p });
       }
       if (p.state === 'grabbed' && this.time >= p.revealAt) {
@@ -428,7 +449,11 @@ export class Sim {
     const wide = FRUITS[p.kind].wide;
     const rank = (x: string) => (st.counts.get(x) ?? 0) + (isLong(x) && !wide ? 0.8 : 0) + this.rng.next() * 0.7;
     const word = list.map((x) => [x, rank(x)] as const).sort((a, b) => a[1] - b[1])[0][0];
-    const arc = this.aim(p, wantRight);
+    const { arc, hidden } = this.aim(p, wantRight);
+    if (hidden > 0.12 && p.waits++ < 2) return false;
+    this.lastTargets.push({ x: arc.target.x, y: arc.target.y });
+    if (this.lastTargets.length > 3) this.lastTargets.shift();
+    if (wantRight) this.lastRight = { x: arc.target.x, y: arc.target.y, at: p.releaseAt + this.cfg.flightTime };
     p.word = word;
     p.correct = wantRight;
     p.arc = arc;
@@ -442,7 +467,7 @@ export class Sim {
   }
 
   /** يختار موضع الوصول: ظاهر طوال الطريق، وبعيد عما قبله، ولا يحجب كلمة أخرى، ويمكن بلوغه. */
-  private aim(p: ThrowPlan, correct: boolean): Arc {
+  private aim(p: ThrowPlan, correct: boolean): { arc: Arc; hidden: number } {
     const v = this.view;
     const T = this.cfg.flightTime;
     const s = this.cfg.spread;
@@ -451,12 +476,13 @@ export class Sim {
     const arrive = p.releaseAt + T;
     const others = this.flights.filter((f) => f.state === 'flying');
     let best: Arc | null = null;
+    let bestHidden = 0;
     // إن ضاقت الشاشة بالثمرة الكبيرة، فالمحاولة الثانية بثمرة أصغر قليلاً
     for (const radius of [p.radius, Math.max(v.dMin / 2, p.radius * 0.84)]) {
       let bestScore = -Infinity;
       let found = 0;
-      for (let i = 0; i < 48 && found < (others.length ? 30 : 12); i++) {
-        const wide = i < 38 ? 1 : 0.5;
+      for (let i = 0; i < 72 && found < (others.length ? 40 : 12); i++) {
+        const wide = i < 58 ? 1 : 0.5;
         const target = {
           x: this.rng.range(-0.96, 0.96) * v.xMax * s * wide,
           y: midY + this.rng.range(-0.9, 0.9) * halfY * Math.max(0.5, s) * wide,
@@ -481,7 +507,8 @@ export class Sim {
           const d = Math.hypot((l.x - target.x) / v.xMax, (l.y - target.y) / (halfY * 2));
           score += Math.min(1, d) * (k === this.lastTargets.length - 1 ? 0.9 : 0.4);
         });
-        for (const f of others) score -= 12 * wordHidden(v, arc, radius, p.releaseAt, f.arc, f.radius, f.t0);
+        const hidden = others.reduce((s, f) => s + wordHidden(v, arc, radius, p.releaseAt, f.arc, f.radius, f.t0), 0);
+        score -= 12 * hidden;
         if (correct) {
           const gap = arrive - this.lastRight.at;
           const dist = Math.hypot(target.x - this.lastRight.x, target.y - this.lastRight.y);
@@ -491,16 +518,13 @@ export class Sim {
         if (score > bestScore) {
           bestScore = score;
           best = arc;
+          bestHidden = hidden;
         }
       }
       p.radius = radius;
       if (best) break;
     }
-    const arc = best ?? makeArc(p.start, { x: 0, y: midY - halfY * 0.4, z: v.catchZ }, T, FRUIT.arcFlat);
-    this.lastTargets.push({ x: arc.target.x, y: arc.target.y });
-    if (this.lastTargets.length > 3) this.lastTargets.shift();
-    if (correct) this.lastRight = { x: arc.target.x, y: arc.target.y, at: arrive };
-    return arc;
+    return { arc: best ?? makeArc(p.start, { x: 0, y: midY - halfY * 0.4, z: v.catchZ }, T, FRUIT.arcFlat), hidden: bestHidden };
   }
 
   private release(p: ThrowPlan) {
