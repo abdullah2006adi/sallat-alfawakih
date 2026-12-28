@@ -7,3 +7,4 @@ Assets/Source/**
 !Assets/Source/.gitkeep
 *.blend1
 *.log
+__pycache__/

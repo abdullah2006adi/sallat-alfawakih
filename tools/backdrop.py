@@ -1,0 +1,162 @@
+"""يحوّل صورة الخلفية إلى أصلين للمتصفح:
+
+  backdrop.webp : الصورة بأطراف ممدودة، حتى لا تنكشف حوافها عند التفات الكاميرا.
+  maps.webp      : خريطة مساعدة. الأحمر مقدار تموج الورق والعشب، والأخضر قناع الأغصان والعشب
+                  التي تمر أمام الرجال، والأزرق مقلوب العمق.
+
+التشغيل: python tools/backdrop.py <الصورة> <مجلد الإخراج> [--preview مجلد]
+"""
+import json
+import os
+import sys
+
+import cv2
+import numpy as np
+
+SRC, OUT = sys.argv[1], sys.argv[2]
+PREVIEW = sys.argv[sys.argv.index("--preview") + 1] if "--preview" in sys.argv else None
+
+# نسب المد من عرض الصورة الأصلية وارتفاعها
+EXT_L = EXT_R = 0.12
+EXT_T, EXT_B = 0.065, 0.045
+OUT_W = 3072
+AUX_W = 1536
+NEAR, FAR = 1.4, 60.0  # مدى العمق بالمتر
+
+# الكاميرا المرجعية، مطابقة لـ CAMERA في src/config.ts
+CAM_H, PITCH, FOV = 1.12, np.deg2rad(-5.86), np.deg2rad(50)
+
+
+def imread(p):
+    return cv2.imdecode(np.fromfile(p, np.uint8), 1)
+
+
+def imwrite(p, im, args=None):
+    ok, buf = cv2.imencode(os.path.splitext(p)[1], im, args or [])
+    assert ok
+    buf.tofile(p)
+    return len(buf)
+
+
+im = imread(SRC)
+H, W = im.shape[:2]
+f = im.astype(np.float32) / 255
+yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+nx, ny = xx / W, yy / H
+b, g, r = f[..., 0], f[..., 1], f[..., 2]
+v = f.max(-1)
+sat = (v - f.min(-1)) / np.maximum(v, 1e-3)
+exg = 2 * g - r - b
+
+
+def ramp(x, a, b_):
+    return np.clip((x - a) / (b_ - a), 0, 1)
+
+
+def poly(points, soft=0.0):
+    m = np.zeros((H, W), np.uint8)
+    p = np.array([[x * W, y * H] for x, y in points], np.int32)
+    cv2.fillPoly(m, [p], 255)
+    m = m.astype(np.float32) / 255
+    if soft:
+        k = int(soft * W) | 1
+        m = cv2.GaussianBlur(m, (k * 2 + 1, k * 2 + 1), k / 2)
+    return m
+
+
+def P(*pts):  # إحداثيات القياس على صورة بعرض 1360
+    return [(x / 1360, y / 765) for x, y in pts]
+
+
+# ---------- الأقنعة ----------
+horizon = 0.408
+sky = ramp(v, 0.55, 0.66) * ramp(-exg, -0.13, -0.07) * ramp(-ny, -0.372, -0.352)
+canopy_zone = poly(P((100, -5), (100, 100), (150, 205), (178, 222), (222, 206), (252, 205), (292, 250), (320, 252), (345, 212), (372, 250), (398, 232),
+                     (432, 212), (470, 206), (500, 260), (512, 262), (560, 258), (585, 214), (640, 170), (720, 170), (775, 205), (800, 250), (862, 250), (884, 205),
+                     (905, 240), (935, 256), (985, 240), (1003, 268), (1016, 250), (1050, 222), (1110, 215), (1152, 222), (1194, 196), (1254, 100), (1254, -5)))
+trunk = poly(P((520, 130), (560, 160), (600, 212), (611, 262), (606, 292), (588, 322), (548, 350), (498, 364), (530, 372), (560, 378), (636, 372), (690, 382),
+               (760, 366), (862, 366), (812, 340), (768, 322), (752, 290), (750, 240), (764, 196), (800, 172), (880, 172), (920, 190), (900, 150), (780, 130)), 0.002)
+canopy = canopy_zone * (1 - sky)
+brown = ramp(r - g, 0.0, 0.05) * ramp(-sat, -0.62, -0.5) * ramp(-v, -0.62, -0.5)
+leaf = canopy * (1 - 0.92 * np.clip(trunk * ramp(-exg, -0.06, 0.0) + brown * 0.75, 0, 1))
+far_trees = ramp(ny, 0.19, 0.22) * (1 - ramp(ny, 0.40, 0.45)) * (1 - sky) * (1 - canopy_zone)
+ground = ramp(ny, 0.43, 0.47)
+dirt = ramp(r - g, 0.02, 0.07) * ground
+grass = ground * (1 - 0.85 * dirt) * (1 - poly(P((490, 345), (870, 345), (880, 392), (490, 392)), 0.01))
+
+# ---------- العمق ----------
+vv = (0.5 - ny) * 2 * np.tan(FOV / 2)
+dy = np.cos(PITCH) * vv + np.sin(PITCH)
+dz = np.sin(PITCH) * vv - np.cos(PITCH)
+t = np.where(dy < -1e-3, -CAM_H / np.minimum(dy, -1e-3), 1e6)
+plane = np.clip(-dz * t, NEAR, FAR)  # عمق الأرض المستوية على محور النظر الأفقي
+depth = np.where(ny > horizon, plane, FAR)
+depth = np.where((far_trees > 0.5) & (ny <= 0.45), np.minimum(depth, 26), depth)
+trunk_d = 12.0
+depth = depth * (1 - trunk) + np.minimum(depth, trunk_d) * trunk
+canopy_d = 7.2 + 4.0 * np.exp(-(((nx - 0.5) / 0.16) ** 2)) + 1.2 * ramp(-ny, -0.12, 0.0)
+depth = np.where(canopy_zone * (1 - sky) * (1 - trunk) > 0.5, canopy_d, depth)
+inv = (1 / depth - 1 / FAR) / (1 / NEAR - 1 / FAR)
+inv = cv2.GaussianBlur(inv.astype(np.float32), (0, 0), W * 0.0035)
+
+# ---------- مقدار التموج ----------
+# الأطراف السفلى والخارجية من الأغصان أكثر حركة من وسط الشجرة
+edge = np.clip(np.hypot((nx - 0.5) / 0.42, (ny + 0.05) / 0.36), 0, 1.15)
+sway = leaf * (0.35 + 0.65 * edge ** 1.5) * 0.75
+sway += far_trees * 0.16
+sway += grass * (0.1 + 0.9 * ramp(ny, 0.5, 1.0) ** 0.8) * 0.8
+# الجذع والأرض العارية ثابتان
+sway *= 1 - 0.97 * trunk * (1 - ramp(exg, 0.05, 0.12))
+sway = cv2.GaussianBlur(np.clip(sway, 0, 1).astype(np.float32), (0, 0), W * 0.0022)
+
+# ---------- ما يمر أمام الرجال ----------
+rng = np.random.default_rng(7)
+front = np.zeros((H, W), np.float32)
+leafy = canopy * np.clip(1 - 0.9 * trunk * ramp(-exg, -0.05, 0.02), 0, 1)
+# عند يد الشاب، ثم المزارع، ثم الشيخ
+front = np.maximum(front, leafy * poly(P((362, 150), (424, 150), (436, 176), (420, 189), (404, 192), (396, 214), (398, 236), (376, 246), (360, 214)), 0.004))
+front = np.maximum(front, leafy * poly(P((694, 84), (764, 84), (772, 130), (752, 150), (716, 150), (700, 128)), 0.004) * np.clip(ramp(exg, 0.02, 0.08) + ramp(r - b, 0.25, 0.4), 0, 1))
+front = np.maximum(front, leafy * poly(P((896, 168), (948, 168), (960, 214), (944, 246), (914, 246), (900, 204)), 0.004))
+# سنابل عشب صغيرة تغطي أسفل الأقدام
+feet = [(0.2905 + 0.0355, 0.571, 0.052), (0.5055, 0.5835, 0.055), (0.66, 0.5755, 0.052)]
+for fx, fy, fw in feet:
+    n = cv2.GaussianBlur(rng.standard_normal((1, W)).astype(np.float32), (0, 0), 2.2)
+    n = (n - n.min()) / (n.max() - n.min())
+    top = fy - 0.0125 * n ** 1.6
+    band = ramp(ny - top, 0.0, 0.0022) * ramp(-(ny - fy), -0.03, -0.012) * np.exp(-(((nx - fx) / fw) ** 4))
+    front = np.maximum(front, band * grass)
+
+# ---------- مد الأطراف ----------
+el, er = int(W * EXT_L), int(W * EXT_R)
+et, eb = int(H * EXT_T), int(H * EXT_B)
+
+
+def extend(a):
+    return cv2.copyMakeBorder(a, et, eb, el, er, cv2.BORDER_REFLECT_101)
+
+
+full = extend(im)
+FH, FW = full.shape[:2]
+out_h = round(OUT_W * FH / FW)
+final = cv2.resize(full, (OUT_W, out_h), interpolation=cv2.INTER_AREA)
+blur = cv2.GaussianBlur(final, (0, 0), 1.1)
+final = cv2.addWeighted(final, 1.22, blur, -0.22, 0)
+aux = np.dstack([extend(inv), extend(front), extend(sway)])  # ترتيب OpenCV: أزرق، أخضر، أحمر
+aux_h = round(AUX_W * FH / FW)
+aux = cv2.resize(aux, (AUX_W, aux_h), interpolation=cv2.INTER_AREA)
+aux8 = np.clip(aux * 255 + 0.5, 0, 255).astype(np.uint8)
+
+os.makedirs(OUT, exist_ok=True)
+n1 = imwrite(os.path.join(OUT, "backdrop.webp"), final, [cv2.IMWRITE_WEBP_QUALITY, 82])
+n2 = imwrite(os.path.join(OUT, "maps.webp"), aux8, [cv2.IMWRITE_WEBP_QUALITY, 101])
+# مستطيل الصورة الأصلية داخل الخامة الممدودة
+meta = {"l": el / FW, "r": (el + W) / FW, "t": et / FH, "b": (et + H) / FH, "near": NEAR, "far": FAR}
+with open(os.path.join(OUT, "backdrop.json"), "w", encoding="utf-8") as fh:
+    json.dump({k: round(x, 6) for k, x in meta.items()}, fh)
+print("backdrop", final.shape[1], "x", final.shape[0], n1 // 1024, "KB; aux", aux8.shape[1], "x", aux8.shape[0], n2 // 1024, "KB", meta)
+
+if PREVIEW:
+    sheet = np.vstack([np.hstack([cv2.resize(x, (900, round(900 * FH / FW))) for x in row]) for row in (
+        (final, cv2.cvtColor(aux8[..., 2], cv2.COLOR_GRAY2BGR)),
+        (cv2.cvtColor(aux8[..., 1], cv2.COLOR_GRAY2BGR), cv2.applyColorMap(aux8[..., 0], cv2.COLORMAP_TURBO)))])
+    imwrite(os.path.join(PREVIEW, "aux_preview.jpg"), sheet)
