@@ -37,7 +37,8 @@ export const CAMERA = {
   refAspect: 16 / 9,
   wideAspect: 2.25, // بعد هذا الاتساع يزيد المشهد عرضاً بدل أن يضيق ارتفاعاً
   // التفات الكاميرا مع السلة. يُضيَّق ما دامت الخلفية صورة واحدة
-  yawDeg: 4,
+  yawDeg: 3.2,
+  lean: 0.05, // ميل الكاميرا جانباً بالمتر عند أقصى التفات
   pitchUpDeg: 1.6,
   pitchDownDeg: 0.6, // النظر إلى الأسفل يرفع الرجال نحو خانة السؤال، فيُكتفى منه بالقليل
   cropTop: 0.3, // نصيب الأعلى مما يُقتطع من الصورة على الشاشات العريضة
@@ -102,7 +103,7 @@ export interface ThrowerConfig {
 
 // مواضع الرجال مأخوذة من الصورة 02-scene-clean
 export const THROWERS: ThrowerConfig[] = [
-  { id: 'youth', x: -1.87, z: -6.6, height: 1.7, release: { x: 0.24, y: 1.66, z: 0.5 } },
+  { id: 'youth', x: -1.87, z: -6.6, height: 1.7, release: { x: -0.2, y: 1.66, z: 0.5 } },
   { id: 'farmer', x: 0.02, z: -6.3, height: 1.76, release: { x: -0.26, y: 1.7, z: 0.52 } },
   { id: 'elder', x: 1.76, z: -6.5, height: 1.68, release: { x: -0.24, y: 1.6, z: 0.5 } },
 ];

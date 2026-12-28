@@ -99,12 +99,17 @@ export class View {
     const dx = Math.cos(yaw) * h - Math.sin(yaw) * z1; // yaw الموجب التفات إلى اليمين
     const dz = Math.sin(yaw) * h + Math.cos(yaw) * z1;
     const t = this.catchZ / dz;
-    return { x: dx * t, y: CAMERA.height + y1 * t };
+    return { x: this.camX(yaw) + dx * t, y: CAMERA.height + y1 * t };
+  }
+
+  /** ميل الكاميرا جانباً مع التفاتها، فيظهر عمق المشهد. */
+  camX(yaw: number): number {
+    return this.yawMax > 0 ? (CAMERA.lean * yaw) / this.yawMax : 0;
   }
 
   project(p: V3, yaw = 0, pitchAdd = 0): Projected {
     const ph = this.pitch + pitchAdd;
-    const dx = p.x;
+    const dx = p.x - this.camX(yaw);
     const dy = p.y - CAMERA.height;
     const dz = p.z;
     const x1 = Math.cos(yaw) * dx + Math.sin(yaw) * dz;
