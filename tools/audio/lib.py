@@ -6,6 +6,7 @@ import numpy as np
 import soundfile as sf
 from PIL import Image, ImageDraw, ImageFont
 from scipy import signal
+from scipy.ndimage import uniform_filter1d
 
 SR = 44100
 
@@ -188,9 +189,7 @@ def dominant(x, lo=40, hi=6000):
 
 
 def envelope(x, win=0.005):
-    n = max(1, int(win * SR))
-    e = np.sqrt(np.convolve((x ** 2).mean(1), np.ones(n) / n, "same"))
-    return e
+    return np.sqrt(np.maximum(uniform_filter1d((x ** 2).mean(1), max(1, int(win * SR)), mode="constant"), 0))
 
 
 def attack_decay(x):

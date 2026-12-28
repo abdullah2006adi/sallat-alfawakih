@@ -1,15 +1,55 @@
+@import './hud.css';
+@import './screens.css';
 html,
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #1c2412;
+  background: #232a14;
   overscroll-behavior: none;
 }
-#app,
-#stage {
+#app {
+  --u: 1;
   position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: Cairo, Amiri, 'Segoe UI', Tahoma, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+#stage {
+  position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  display: block;
+  touch-action: none;
+}
+#ui,
+.screens {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.screen {
+  pointer-events: auto;
+}
+.hud[hidden] {
+  display: none;
+}
+.safe {
+  position: absolute;
+  visibility: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.nogl {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: #fbf0d3;
 }

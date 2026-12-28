@@ -69,6 +69,12 @@ export const BASKET = {
   pileMax: 20,
 };
 
+export const CONTROL = {
+  // مدى الإصبع الرأسي على الشاشة المقابل لمدى السلة، فتبقى فوهتها فوق الإبهام
+  touchTop: 0.6,
+  touchBottom: 0.97,
+};
+
 export const FRUIT = {
   diameterMin: 0.28,
   diameterMax: 0.36,

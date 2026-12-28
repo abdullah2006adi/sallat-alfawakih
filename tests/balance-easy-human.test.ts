@@ -1,3 +1,3 @@
 import { balanceSuite } from './balance';
 
-balanceSuite('hard');
+balanceSuite('easy', 'human');

@@ -3,10 +3,13 @@ import { LEVELS, type Level } from '../src/config';
 import { greedy, human, perfect, run } from './bots';
 import { game, phone, TOTAL } from './helpers';
 
-/** اختبارات المستوى الواحد: ملف لكل مستوى لتعمل متوازية. */
-export function balanceSuite(level: Level) {
+/** كل جزء من كل مستوى في ملف مستقل، فتعمل الأجزاء التسعة متوازية. */
+export function balanceSuite(level: Level, part: 'perfect' | 'greedy' | 'human') {
+  const only = (p: typeof part, name: string, f: () => void) => {
+    if (p === part) it(name, f, 120000);
+  };
   describe(`توازن مستوى «${LEVELS[level].name}»`, () => {
-    it('اللاعب المثالي ينهيه قبل الوقت في 200 جولة ويجمع كل الإجابات', () => {
+    only('perfect', 'اللاعب المثالي ينهيه قبل الوقت في 200 جولة ويجمع كل الإجابات', () => {
       let slowest = 0;
       for (let seed = 0; seed < 200; seed++) {
         const sim = game(level, seed);
@@ -20,9 +23,9 @@ export function balanceSuite(level: Level) {
       }
       console.log(`${level}: أبطأ جولة مثالية استهلكت ${(slowest * 100).toFixed(0)}% من الوقت (${game(level, 1).secondsTotal} ثانية)`);
       expect(slowest).toBeLessThan(0.95);
-    }, 120000);
+    });
 
-    it('الالتقاط بلا تمييز لا ينال الكاملة بسهولة', () => {
+    only('greedy', 'الالتقاط بلا تمييز لا ينال الكاملة بسهولة', () => {
       let full = 0;
       let sum = 0;
       const n = 300;
@@ -34,9 +37,9 @@ export function balanceSuite(level: Level) {
       }
       console.log(`${level}: ملتقط كل شيء نال الكاملة في ${((full / n) * 100).toFixed(1)}%، ومتوسط درجته ${(sum / n).toFixed(2)}`);
       expect(full / n).toBeLessThan(0.08);
-    }, 120000);
+    });
 
-    it('من يعرف الإجابات وحركته بشرية ينال درجة عالية، ومن يخمّن ينال أقل بوضوح', () => {
+    only('human', 'من يعرف الإجابات وحركته بشرية ينال درجة عالية، ومن يخمّن ينال أقل بوضوح', () => {
       const mean = (know: number) => {
         let sum = 0;
         let done = 0;
@@ -54,6 +57,6 @@ export function balanceSuite(level: Level) {
       console.log(`${level}: العارف متوسطه ${knows.toFixed(2)} وأتم ${(done * 100).toFixed(0)}% من الجولات، والمخمّن متوسطه ${guesses.toFixed(2)}`);
       expect(knows).toBeGreaterThan(4.6);
       expect(knows - guesses).toBeGreaterThan(0.6);
-    }, 120000);
+    });
   });
 }

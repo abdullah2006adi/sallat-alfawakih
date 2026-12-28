@@ -1,0 +1,238 @@
+/* واجهة اللعب. المواضع والمقاسات يضعها hud.ts بالبكسل، وما هنا مظهرها. */
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.head {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 8%;
+}
+.glass,
+.frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.glass {
+  clip-path: url(#hudclip);
+}
+.frame {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 5px rgba(10, 14, 4, 0.45));
+}
+.gold {
+  fill: none;
+  stroke: url(#gold);
+  stroke-width: var(--line);
+  stroke-linejoin: round;
+}
+.lit {
+  stroke: url(#lit);
+}
+.thin {
+  stroke-width: calc(var(--line) * 0.45);
+  opacity: 0.62;
+}
+.orn {
+  fill: none;
+  stroke: #b89c67;
+  stroke-width: calc(var(--line) * 0.6);
+  opacity: 0.85;
+}
+.shine {
+  fill: rgba(255, 224, 150, 0.16);
+  stroke: #ffe9b0;
+  stroke-width: calc(var(--line) * 1.4);
+  opacity: 0;
+}
+.q,
+.tab,
+.tries,
+.progress {
+  position: absolute;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 0.06em 0.16em rgba(0, 0, 0, 0.65);
+}
+.q {
+  color: #fbf0d3;
+  font-weight: 800;
+  line-height: 1.42;
+  text-align: center;
+  text-wrap: balance;
+}
+.tab {
+  gap: 0.42em;
+  color: #fbf0d3;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+.tab .word {
+  color: #e3c88f;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.time .icon {
+  width: 1.45em;
+  height: 1.45em;
+  color: #d3b67c;
+}
+.time.last .num,
+.time.last .icon {
+  color: #ffb35c;
+}
+.tries {
+  flex-direction: column;
+  gap: 0.22em;
+}
+.tries > div {
+  display: flex;
+  gap: 0.2em;
+}
+.try {
+  width: 1.55em;
+  height: 1.55em;
+  color: #e6bd72;
+  transition: opacity 0.25s, color 0.25s;
+}
+.tries[data-rows='2'] .try {
+  width: 1.3em;
+  height: 1.3em;
+}
+.try.gone {
+  color: #6d6a58;
+  opacity: 0.38;
+}
+.progress {
+  flex-direction: column;
+  gap: 0.12em;
+  color: #d9c79d;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.progress .got {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28em;
+  color: #fbf0d3;
+}
+.mini {
+  width: 1em;
+  height: 1em;
+}
+.icon svg,
+.mini svg,
+.try svg,
+.round-btn svg,
+.pop svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.round-btn {
+  pointer-events: auto;
+  position: absolute;
+  padding: 0.24em;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: max(1.3px, 0.03em) solid #b89c67;
+  background: rgba(22, 27, 17, 0.72);
+  color: #f3e3bd;
+  cursor: pointer;
+}
+.hud .round-btn {
+  padding: 0;
+}
+.hud .round-btn svg {
+  width: 56%;
+  height: 56%;
+  margin: auto;
+}
+.vignette {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 55%, transparent 52%, rgba(92, 30, 12, 0.62) 118%);
+}
+.pop {
+  position: absolute;
+  opacity: 0;
+  font-weight: 900;
+  line-height: 1;
+}
+.pop.plus {
+  font-size: calc(30px * var(--u));
+  color: #ffe08a;
+  -webkit-text-stroke: calc(5px * var(--u)) #4a2c0b;
+  paint-order: stroke fill;
+  direction: ltr;
+}
+.pop.miss {
+  width: calc(30px * var(--u));
+  height: calc(30px * var(--u));
+  color: #f7d9bf;
+  filter: drop-shadow(0 0 2px #5b1f0c) drop-shadow(0 0 1px #5b1f0c);
+}
+.big {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  opacity: 0;
+  font-weight: 900;
+  font-size: calc(96px * var(--u));
+  line-height: 1;
+  color: #fff0c8;
+  -webkit-text-stroke: calc(12px * var(--u)) #3d230a;
+  paint-order: stroke fill;
+}
+.review {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  transform: translate(-50%, -50%);
+  max-width: min(78%, calc(560px * var(--u)));
+  padding: calc(12px * var(--u)) calc(22px * var(--u)) calc(14px * var(--u));
+  border-radius: calc(14px * var(--u));
+  border: max(1.4px, calc(1.5px * var(--u))) solid #b89c67;
+  background: rgba(20, 25, 15, 0.86);
+  box-shadow: inset 0 0 0 calc(4px * var(--u)) rgba(0, 0, 0, 0.18), 0 calc(6px * var(--u)) calc(24px * var(--u)) rgba(8, 12, 2, 0.5);
+  color: #fbf0d3;
+  text-align: center;
+}
+.review[hidden] {
+  display: none;
+}
+.review h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  margin: 0;
+  font-size: calc(21px * var(--u));
+  font-weight: 800;
+  color: #f0d59b;
+}
+.review h2 .icon {
+  width: 1.15em;
+  height: 1.15em;
+}
+.review.full h2 {
+  font-size: calc(25px * var(--u));
+  color: #ffe7a6;
+}
+.review .chips {
+  justify-content: center;
+  margin-top: calc(8px * var(--u));
+  font-size: calc(17px * var(--u));
+}

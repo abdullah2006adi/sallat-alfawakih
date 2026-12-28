@@ -14,7 +14,7 @@ export async function launch(extra = []) {
     '--use-angle=d3d11', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', ...extra, 'about:blank',
   ], { stdio: 'ignore' });
   const portFile = join(dir, 'DevToolsActivePort');
-  for (let i = 0; i < 100 && !existsSync(portFile); i++) await sleep(100);
+  for (let i = 0; i < 400 && !existsSync(portFile); i++) await sleep(100);
   const [port] = readFileSync(portFile, 'utf8').split('\n');
   const close = async () => {
     try {

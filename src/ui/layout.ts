@@ -36,7 +36,7 @@ export function hudLayout(w: number, h: number, lines = 1, safe: Insets = NO_INS
   const barW = Math.min(w - side * 2, w * (w / h < 1.6 ? 0.86 : 0.735));
   const bar = { x: (w - barW) / 2, y: top, w: barW, h: barH };
   const tabH = Math.max(24, h * 0.059);
-  const tabW = clamp(w * 0.112, 96, 230);
+  const tabW = clamp(Math.max(w * 0.112, tabH * 3.2), 96, 240);
   const inset = Math.max(16, w * 0.021);
   return {
     bar,
@@ -45,7 +45,7 @@ export function hudLayout(w: number, h: number, lines = 1, safe: Insets = NO_INS
     pause: { x: Math.max(safe.l, 6), y: Math.max(safe.t + 4, bar.y + (one - pauseSize) / 2), w: pauseSize, h: pauseSize },
     ends: clamp(barW * 0.125, 62, 210),
     font: lines > 1 ? one * 0.43 : one * 0.5,
-    tabFont: tabH * 0.58,
+    tabFont: Math.min(tabH * 0.58, (tabW - tabH) / 4.2), // يتسع اللسان لكلمة «النقاط» ورقمين
     small: Math.max(10.5, one * 0.22),
   };
 }

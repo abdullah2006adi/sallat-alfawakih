@@ -37,6 +37,7 @@ interface Live {
   phase: number;
   p: THREE.Vector3;
   v: THREE.Vector3;
+  size: number; // حجمها لحظة ارتدادها
 }
 
 const q1 = new THREE.Quaternion();
@@ -60,9 +61,12 @@ export class World {
   time = 0;
   /** زمن الريح، ولا يقف. */
   private breeze = 0;
+  private idleX = 0;
   private live: Live[] = [];
   private lastBy: (Live | null)[] = [null, null, null];
-  private rest: Basket;
+  /** سلة ما قبل الجولة: ساكنة في شاشة البداية، ويحركها اللاعب في الشرح. */
+  readonly restBasket: Basket;
+  free: { x: number; y: number; held: boolean } | null = null;
 
   constructor(private readonly stage: Stage, assets: WorldAssets) {
     const { scene } = stage;
@@ -72,7 +76,7 @@ export class World {
     this.men = assets.men.map((m, i) => new Man(i, m.model, m.data));
     this.stock = new Stock(this.kit);
     this.basket = new BasketView(assets.basket.gltf, assets.basket.data, this.kit);
-    this.rest = new Basket(stage.view);
+    this.restBasket = new Basket(stage.view);
     scene.add(this.backdrop.group, this.blobs.mesh, this.stock.group, this.basket.group, this.fx.mesh, ...this.men.map((m) => m.group));
   }
 
@@ -89,7 +93,7 @@ export class World {
   }
 
   setView(v: View) {
-    this.rest.setView(v);
+    this.restBasket.setView(v);
     this.stock.setView(v);
   }
 
@@ -136,7 +140,7 @@ export class World {
         const fruit = this.kit.take(p.kind);
         fruit.group.traverse((o) => (o.castShadow = true));
         this.stage.scene.add(fruit.group);
-        this.live.push({ fruit, plan: p, flight: null, mode: 'held', at: this.time, shown: Infinity, from, phase: p.id * 2.4, p: at, v: new THREE.Vector3() });
+        this.live.push({ fruit, plan: p, flight: null, mode: 'held', at: this.time, shown: Infinity, from, phase: p.id * 2.4, p: at, v: new THREE.Vector3(), size: 1 });
         this.fx.pluck(at, at.y < 0.5);
         break;
       }
@@ -171,6 +175,7 @@ export class World {
           const side = Math.sign(f.pos.x - sim.basket.pos.x) || (f.id % 2 ? 1 : -1);
           l.v.set(side * 0.95, 1.95, -0.5);
           l.p.copy(l.fruit.group.position);
+          l.size = l.fruit.group.scale.x;
           this.set(l, 'out');
           this.basket.bump(1.35);
           this.basket.flinch();
@@ -275,7 +280,10 @@ export class World {
     l.v.y -= (out ? 5.4 : 2.2) * dt;
     l.p.addScaledVector(l.v, dt);
     g.position.copy(l.p);
-    if (out) g.rotateZ(-Math.sign(l.v.x) * 3.6 * dt).rotateX(1.4 * dt);
+    if (out) {
+      g.rotateZ(-Math.sign(l.v.x) * 3.6 * dt).rotateX(1.4 * dt);
+      g.scale.setScalar(l.size * lerp(1, 0.5, smooth(age / 0.45)));
+    }
     l.fruit.label = out ? 1 - smooth(age / 0.26) : Math.min(1, smooth((this.time - l.shown) / 0.2)) * (1 - smooth(age / 0.2));
     l.fruit.fade = out ? smooth((age - 0.3) / 0.5) : smooth(age / 0.4);
     void sim;
@@ -295,8 +303,10 @@ export class World {
 
     let b = sim?.basket;
     if (!b) {
-      b = this.rest;
-      b.step(0, stage.view.rayY(BASKET.screenBottom - 0.03, stage.view.catchZ), false, Math.max(dt, 1e-4));
+      b = this.restBasket;
+      const to = this.free ?? { x: this.idleX, y: stage.view.rayY(BASKET.screenBottom - 0.03, stage.view.catchZ), held: false };
+      if (this.free) this.idleX = this.free.x;
+      b.step(to.x, this.free ? to.y : lerp(b.sy.x, to.y, 0.2), to.held, Math.max(dt, 1e-4));
       alpha = 1;
     }
     stage.follow(b.sx.x, b.sy.x, dt, this.time);

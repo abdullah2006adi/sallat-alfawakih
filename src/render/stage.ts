@@ -11,8 +11,8 @@ export interface QualityLevel {
   particles: number; // نصيب الجسيمات
 }
 export const QUALITY: QualityLevel[] = [
-  { pixelRatio: 1, shadow: 0, particles: 0.35 },
-  { pixelRatio: 1.5, shadow: 1024, particles: 0.7 },
+  { pixelRatio: 1.3, shadow: 0, particles: 0.35 }, // لا أقل من هذا، حتى تبقى الكلمات واضحة
+  { pixelRatio: 1.6, shadow: 1024, particles: 0.7 },
   { pixelRatio: 2, shadow: 2048, particles: 1 },
 ];
 
