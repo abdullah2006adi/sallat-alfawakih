@@ -1,0 +1,278 @@
+{
+ "apple": {
+  "half": [
+   1.0016,
+   0.9245,
+   1.0085
+  ],
+  "label": {
+   "x": 0.0,
+   "y": -0.06,
+   "w": 0.74,
+   "h": 0.42
+  },
+  "color": "#c22532",
+  "stem": [
+   0.11,
+   1.1557,
+   0.3847
+  ],
+  "tris": 1026,
+  "source": "Poly Haven food_apple_01"
+ },
+ "greenApple": {
+  "half": [
+   1.001,
+   0.9935,
+   1.008
+  ],
+  "label": {
+   "x": 0.0,
+   "y": -0.06,
+   "w": 0.74,
+   "h": 0.42
+  },
+  "color": "#8cb537",
+  "stem": [
+   -0.11,
+   1.1858,
+   0.3488
+  ],
+  "tris": 1046,
+  "source": "Eydeet Apple"
+ },
+ "orange": {
+  "half": [
+   1.0031,
+   0.9639,
+   0.9984
+  ],
+  "label": {
+   "x": 0.0,
+   "y": -0.05,
+   "w": 0.74,
+   "h": 0.42
+  },
+  "color": "#f89c20",
+  "stem": [
+   0.02,
+   0.9899,
+   0.3131
+  ],
+  "tris": 888,
+  "source": "Meerschaum Mandarin Orange"
+ },
+ "pomegranate": {
+  "half": [
+   1.0013,
+   0.9197,
+   1.0082
+  ],
+  "label": {
+   "x": 0.0,
+   "y": -0.06,
+   "w": 0.74,
+   "h": 0.42
+  },
+  "color": "#c03034",
+  "stem": [
+   0.0,
+   1.2078,
+   0.213
+  ],
+  "tris": 996,
+  "source": "Poly Haven food_pomegranate_01"
+ },
+ "mango": {
+  "half": [
+   1.1059,
+   0.8789,
+   0.7769
+  ],
+  "label": {
+   "x": -0.02,
+   "y": -0.02,
+   "w": 0.84,
+   "h": 0.41
+  },
+  "color": "#e99b33",
+  "stem": [
+   0.0,
+   0.8789,
+   0.0
+  ],
+  "tris": 858,
+  "source": "STUDIO DUCKBILL Mango"
+ },
+ "pear": {
+  "half": [
+   0.7929,
+   0.9703,
+   0.8019
+  ],
+  "label": {
+   "x": 0.0,
+   "y": -0.36,
+   "w": 0.64,
+   "h": 0.37
+  },
+  "color": "#cfc844",
+  "stem": [
+   0.1929,
+   1.211,
+   0.02
+  ],
+  "tris": 882,
+  "source": "Lassi Kaukonen Pears in a basket"
+ },
+ "lemon": {
+  "half": [
+   1.0989,
+   0.8148,
+   0.8132
+  ],
+  "label": {
+   "x": 0.0,
+   "y": 0.0,
+   "w": 0.8,
+   "h": 0.39
+  },
+  "color": "#facc30",
+  "stem": [
+   0.0,
+   0.8148,
+   0.0
+  ],
+  "tris": 878,
+  "source": "Poly Haven lemon"
+ },
+ "banana": {
+  "half": [
+   1.0734,
+   1.0653,
+   0.4278
+  ],
+  "label": {
+   "x": 0.0,
+   "y": -0.08,
+   "w": 0.8,
+   "h": 0.39
+  },
+  "color": "#edc132",
+  "stem": [
+   0.4034,
+   0.9794,
+   0.0853
+  ],
+  "tris": 1262,
+  "source": "Poly Haven bananas",
+  "tagZ": 0.26
+ },
+ "grapes": {
+  "half": [
+   0.7378,
+   1.0719,
+   0.5797
+  ],
+  "label": {
+   "x": 0.0,
+   "y": -0.12,
+   "w": 0.76,
+   "h": 0.37
+  },
+  "color": "#8e586a",
+  "stem": [
+   0.1399,
+   1.0911,
+   0.1028
+  ],
+  "tris": 1493,
+  "source": "نموذج مبني بالكامل",
+  "tagZ": 0.42
+ },
+ "watermelon": {
+  "half": [
+   1.1027,
+   0.9938,
+   1.0014
+  ],
+  "label": {
+   "x": 0.0,
+   "y": 0.0,
+   "w": 0.9,
+   "h": 0.44
+  },
+  "color": "#6b913a",
+  "stem": [
+   0.0,
+   0.9938,
+   0.0
+  ],
+  "tris": 882,
+  "source": "Lassi Kaukonen Watermelon"
+ },
+ "melon": {
+  "half": [
+   1.1024,
+   1.0229,
+   1.0625
+  ],
+  "label": {
+   "x": 0.0,
+   "y": -0.02,
+   "w": 0.88,
+   "h": 0.43
+  },
+  "color": "#d5c27f",
+  "stem": [
+   0.12,
+   1.1313,
+   0.2612
+  ],
+  "tris": 882,
+  "source": "ramus.kaulitzke Cantaloupe Melon"
+ },
+ "pumpkin": {
+  "half": [
+   1.0986,
+   0.8957,
+   1.104
+  ],
+  "label": {
+   "x": 0.0,
+   "y": -0.05,
+   "w": 0.9,
+   "h": 0.44
+  },
+  "color": "#f08620",
+  "stem": [
+   0.17,
+   1.0632,
+   0.2865
+  ],
+  "tris": 1170,
+  "source": "نموذج مبني، وتفاصيل من Meerschaum Pumpkin"
+ },
+ "pineapple": {
+  "half": [
+   0.6,
+   1.05,
+   0.6
+  ],
+  "label": {
+   "x": 0.0,
+   "y": -0.33,
+   "w": 0.76,
+   "h": 0.37
+  },
+  "color": "#cea34c",
+  "stem": [
+   0.0,
+   1.1,
+   0.0
+  ],
+  "tris": 1172,
+  "source": "Lassi Kaukonen Pineapple",
+  "tagZ": 0.4
+ }
+}

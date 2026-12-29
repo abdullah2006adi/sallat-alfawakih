@@ -1,5 +1,6 @@
 // الثمار الحية على الأغصان وعند الأقدام: ما يُقطف هو ما يراه اللاعب، وينبت مكانه غيره بهدوء.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FRUIT, THROWERS } from '../config';
 import { FRUITS, type FruitKind } from '../core/fruits';
 import { lerp, rad, smooth } from '../core/math';
@@ -103,15 +104,17 @@ export class Stock {
     const stem = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.0042, 5), this.twigMat);
     stem.castShadow = true;
     g.add(stem);
-    for (let i = 0; i < 8; i++) {
-      const leaf = new THREE.Mesh(this.leafGeo, this.leafMat);
-      const t = 0.12 + 0.86 * (i / 8);
-      leaf.position.copy(curve.getPoint(t));
+    const leaf = new THREE.Object3D();
+    const parts = Array.from({ length: 8 }, (_, i) => {
+      leaf.position.copy(curve.getPoint(0.12 + 0.86 * (i / 8)));
       leaf.rotation.set(rad(70 + 60 * r(i + 3)), i * 2.4 + r(i + 11), 0, 'YXZ');
       leaf.scale.setScalar(0.75 + 0.55 * r(i + 20));
-      leaf.castShadow = true;
-      g.add(leaf);
-    }
+      leaf.updateMatrix();
+      return this.leafGeo.clone().applyMatrix4(leaf.matrix);
+    });
+    const leaves = new THREE.Mesh(mergeGeometries(parts), this.leafMat);
+    leaves.castShadow = true;
+    g.add(leaves);
     return g;
   }
 

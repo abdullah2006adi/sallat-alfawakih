@@ -51,6 +51,13 @@ export class Pile {
     return s[s.length - 1];
   }
 
+  /** ثمرة متجمعة من كل نوع، لتُبنى برامج رسمها أثناء التحميل. */
+  sample(kind: FruitKind): THREE.Mesh {
+    const mesh = this.kit.plain(kind);
+    mesh.material = this.material(kind);
+    return mesh;
+  }
+
   private material(kind: FruitKind): THREE.Material {
     let m = this.materials.get(kind);
     if (!m) {
@@ -65,8 +72,7 @@ export class Pile {
   /** p وv في فضاء السلة. الثمرة تصل بحجم الطيران ثم تعود إلى حجمها الطبيعي. */
   add(kind: FruitKind, p: THREE.Vector3, v: THREE.Vector3, r: number, q: THREE.Quaternion, live: LiveFruit | null = null) {
     if (this.items.length >= BASKET.pileMax) this.drop(this.items.shift()!);
-    const mesh = this.kit.plain(kind);
-    mesh.material = this.material(kind);
+    const mesh = this.sample(kind);
     mesh.quaternion.copy(q);
     mesh.visible = !live;
     this.group.add(mesh);

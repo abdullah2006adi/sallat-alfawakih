@@ -46,7 +46,7 @@ function draw(text: string, aspect: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
-  const ctx = c.getContext('2d', { alpha: false })!;
+  const ctx = c.getContext('2d', { alpha: false, willReadFrequently: true })!;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
   // تُكتب الكلمة مضغوطة أفقياً إلى أبعاد الخامة، ثم يعيدها سطح الثمرة إلى نسبتها الصحيحة
@@ -62,14 +62,13 @@ function draw(text: string, aspect: number): HTMLCanvasElement {
   const each = (paint: (line: string, y: number) => void) =>
     // منتصف الحرف العربي أعلى قليلاً من منتصف السطر الطباعي
     f.lines.forEach((line, i) => paint(line, H / 2 + (i - (f.lines.length - 1) / 2) * step + f.size * 0.25));
-  ctx.strokeStyle = '#0f0';
+  // حدّان فوق بعضهما: خارجي خفيف يفصل الكلمة عن نقوش الثمرة، ثم الحد الأصلي
   ctx.fillStyle = '#ff0';
-  ctx.lineWidth = f.size * 0.17;
-  ctx.shadowColor = '#0f0';
-  ctx.shadowBlur = f.size * 0.14;
-  each((line, y) => ctx.strokeText(line, w / 2, y));
-  ctx.shadowBlur = 0;
-  each((line, y) => ctx.strokeText(line, w / 2, y));
+  for (const [wide, dark] of [[0.27, '#004200'], [0.225, '#008a00'], [0.17, '#00ff00']] as const) {
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = f.size * wide;
+    each((line, y) => ctx.strokeText(line, w / 2, y));
+  }
   each((line, y) => ctx.fillText(line, w / 2, y));
   return c;
 }
@@ -82,17 +81,35 @@ export function edgeColor(hex: string): THREE.Color {
   return c.setHSL(hsl.h, Math.min(0.75, hsl.s), 0.1, THREE.SRGBColorSpace);
 }
 
+const KEEP = 44; // كلمات سؤالين بشكليها، وكل خامة نحو ثلث ميغابايت
+const GAP = 5; // إطارات بين كلمة وأخرى عند التحضير
+
+/** خامات الكلمات: تُحضَّر متفرقةً وقت قراءة السؤال، فلا يتعثر الرمي ولا تمتلئ الذاكرة. */
 export class Labels {
   private readonly cache = new Map<string, THREE.CanvasTexture>();
   private queue: [string, LabelClass][] = [];
+  private wait = 0;
   constructor(private readonly renderer: THREE.WebGLRenderer) {}
 
   word(text: string, cls: LabelClass): THREE.Texture {
     const key = `${cls}|${text}`;
     const old = this.cache.get(key);
-    if (old) return old;
+    if (old) {
+      // آخر ما استُعمل ينتقل إلى آخر القائمة، فيُحذف الأقدم أولاً
+      this.cache.delete(key);
+      this.cache.set(key, old);
+      return old;
+    }
+    if (this.cache.size >= KEEP) {
+      const [oldest, t] = this.cache.entries().next().value!;
+      t.dispose();
+      this.cache.delete(oldest);
+    }
     const t = new THREE.CanvasTexture(draw(text, ASPECT[cls]));
     t.colorSpace = THREE.NoColorSpace;
+    // قناتان تكفيان، والقلب الرأسي في رسم الثمرة. فيخف الرفع والذاكرة إلى النصف
+    t.format = THREE.RGFormat;
+    t.flipY = false;
     t.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
     t.minFilter = THREE.LinearMipmapLinearFilter;
     this.renderer.initTexture(t); // تُرفع إلى البطاقة الآن لا لحظة الرمي
@@ -100,29 +117,15 @@ export class Labels {
     return t;
   }
 
-  /** يطلب تحضير كلمات السؤال القادم، ويحذف ما لم يعد لازماً. */
+  /** يطلب تحضير كلمات السؤال الحالي ثم الذي يليه. */
   prepare(words: string[]) {
-    const keep = new Set(words);
-    for (const [key, t] of this.cache) {
-      if (keep.has(key.slice(2))) continue;
-      t.dispose();
-      this.cache.delete(key);
-    }
-    this.queue = words.flatMap((w): [string, LabelClass][] => [[w, 0], [w, 1]]);
+    this.queue = words.flatMap((w): [string, LabelClass][] => [[w, 0], [w, 1]]).filter(([w, c]) => !this.cache.has(`${c}|${w}`));
   }
 
-  /** يحضّر كلمة واحدة في كل إطار، فلا يتعثر العرض. */
-  pump(count = 1) {
-    while (count-- > 0 && this.queue.length) this.word(...this.queue.shift()!);
-  }
-
-  get pending() {
-    return this.queue.length;
-  }
-
-  dispose() {
-    for (const t of this.cache.values()) t.dispose();
-    this.cache.clear();
+  pump() {
+    if (!this.queue.length || this.wait-- > 0) return;
+    this.wait = GAP;
+    this.word(...this.queue.shift()!);
   }
 }
 

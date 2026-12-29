@@ -131,7 +131,7 @@ export class Hud {
     });
     this.frame.style.setProperty('--line', `${Math.max(1.2, one * 0.026)}px`);
 
-    this.paintGlass(l);
+    this.paintGlass();
     const put = (e: HTMLElement, x: number, y: number, bw: number, bh: number, font: number) => Object.assign(e.style, { left: `${x}px`, top: `${y}px`, width: `${bw}px`, height: `${bh}px`, fontSize: `${font}px` });
     const f = time.h * 0.8;
     put(this.time, time.x, time.y, time.w - f * 0.6, time.h, l.tabFont);
@@ -145,9 +145,8 @@ export class Hud {
     return l;
   }
 
-  private paintGlass(l: HudLayout) {
+  private paintGlass() {
     const c = this.glass;
-    const box = { x: l.bar.x, y: l.bar.y, w: l.bar.w, h: l.points.y + l.points.h - l.bar.y };
     Object.assign(c.style, { left: '0', top: '0', width: `${this.w}px`, height: `${this.h * 0.4}px` });
     c.width = 160;
     c.height = Math.max(8, Math.round((160 * this.h * 0.4) / this.w));
@@ -158,7 +157,23 @@ export class Hud {
     }
     x.fillStyle = 'rgba(15,19,12,0.8)';
     x.fillRect(0, 0, c.width, c.height);
-    void box;
+  }
+
+  /** يعرض المؤثرات مرة بشفافية لا تُرى أثناء شاشة التحميل، فلا يتعثر المتصفح عند أول ظهور لها في اللعب. */
+  async warm() {
+    this.root.hidden = false;
+    this.root.style.opacity = '0.004';
+    this.wrong(this.w / 2, this.h / 2);
+    this.gain(this.w / 2, this.h / 2, 0);
+    this.countdown('3');
+    this.review(['ـ']);
+    await new Promise((r) => setTimeout(r, 260));
+    this.review([]);
+    await new Promise((r) => setTimeout(r, 160));
+    for (const e of [this.vignette, this.big, this.card, ...this.pops]) e.getAnimations().forEach((a) => a.cancel());
+    this.card.hidden = true;
+    this.root.hidden = true;
+    this.root.style.opacity = '';
   }
 
   show(on: boolean) {

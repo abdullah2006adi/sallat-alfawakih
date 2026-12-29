@@ -54,7 +54,7 @@ const sets: Record<string, Shot[]> = {
   ],
   wrap: [
     ['greenApple', 'الفجر', 0, 0.9, -0.7],
-    ['watermelon', 'مُحَمَّدٌ رَسُولٌ', 1, 0.9, 0],
+    ['watermelon', 'سُنَّةٌ مُؤَكَّدَةٌ', 1, 0.9, 0],
     ['apple', 'التجارة', 2, 0.9, 0.65],
   ],
 };

@@ -4,6 +4,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { BASKET, FRUIT, STEP } from '../config';
 import { growth } from '../core/ballistics';
 import { Basket } from '../core/basket';
+import { KINDS } from '../core/fruits';
 import { lerp, rad, smooth, type V3 } from '../core/math';
 import type { Flight, Sim, SimEvent, ThrowPlan } from '../core/sim';
 import type { View } from '../core/view';
@@ -82,12 +83,32 @@ export class World {
 
   /** يبني برامج الرسم ويرفع الخامات أثناء شاشة التحميل، فلا يتعثر أول رمي. */
   async warm() {
-    const done = this.kit.warm(this.stage.scene);
+    const { stage } = this;
+    const all = new THREE.Group();
+    const done = this.kit.warm(all);
+    for (const k of KINDS) {
+      const hung = this.kit.plain(k);
+      hung.receiveShadow = true;
+      all.add(hung, this.basket.pile.sample(k));
+    }
+    // كلها صغيرة أمام الكاميرا في مدى الظل، فتُرسم فعلاً وتُرفع خاماتها
+    all.children.forEach((o, i) => {
+      o.traverse((m) => (m.castShadow = true));
+      o.scale.setScalar(0.03);
+      o.position.set(-0.9 + 0.09 * (i % 20), 0.5 + 0.1 * Math.floor(i / 20), -6);
+    });
+    stage.scene.add(all);
     this.update(null, 1, 0);
     this.fx.good({ x: 0, y: 1, z: -1.5 }, this.basket.group, 0.3, 0.24);
     this.fx.update(0.05);
-    await this.stage.renderer.compileAsync(this.stage.scene, this.stage.camera);
-    this.stage.render();
+    // برامج الظل وبرامج ما دونه مختلفة، فتُبنى المجموعتان حتى لا يتعثر اللعب عند تغير الجودة
+    const { quality } = stage;
+    for (const level of quality === 0 ? [1, 0] : [0, quality]) {
+      stage.setQuality(level);
+      await stage.renderer.compileAsync(stage.scene, stage.camera);
+      stage.render();
+    }
+    all.removeFromParent();
     done();
     this.fx.clear();
   }
@@ -110,10 +131,8 @@ export class World {
     this.words(sim, 0);
   }
 
-  /** يجهّز كلمات هذا السؤال والذي يليه. */
   private words(sim: Sim, index: number) {
-    const list = [index, index + 1].flatMap((i) => (sim.states[i] ? [...sim.states[i].q.correct, ...sim.states[i].q.wrong] : []));
-    this.labels.prepare([...new Set(list)]);
+    this.labels.prepare([index, index + 1].flatMap((i) => (sim.states[i] ? [...sim.states[i].q.correct, ...sim.states[i].q.wrong] : [])));
   }
 
   private find(plan: ThrowPlan): Live | undefined {

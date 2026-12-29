@@ -9,6 +9,8 @@ import meta from '../assets/scene/backdrop.json';
 const TAN_V = Math.tan(rad(CAMERA.fovDeg / 2));
 const PITCH = rad(CAMERA.pitchDeg);
 const FRONT_DEPTH = 6.22;
+const GRID_X = 128;
+const GRID_Y = 72;
 
 /** إزاحة الريح بنسبة من عرض الصورة. تُستعمل هنا وفي الظلال معاً، فتتمايل الثمار الحية مع أغصانها. */
 export function wind(s: number, t: number, time: number): { x: number; y: number } {
@@ -76,6 +78,30 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/** فهرس مثلثات الخلايا التي فيها أغصان أو عشب أمامي، مع خلية زيادة حولها لتمايلها. بقية الشاشة لا تُرسم مرتين. */
+function filledCells(maps: THREE.Texture, nx: number, ny: number): number[] {
+  const c = document.createElement('canvas');
+  c.width = nx * 2;
+  c.height = ny * 2;
+  const x = c.getContext('2d', { willReadFrequently: true })!;
+  x.drawImage(maps.image as CanvasImageSource, 0, 0, c.width, c.height);
+  const px = x.getImageData(0, 0, c.width, c.height).data;
+  const full = (i: number, j: number) => {
+    for (let b = Math.max(0, j * 2 - 1); b < Math.min(c.height, j * 2 + 3); b++) for (let a = Math.max(0, i * 2 - 1); a < Math.min(c.width, i * 2 + 3); a++) if (px[(b * c.width + a) * 4 + 1] > 0) return true;
+    return false;
+  };
+  const index: number[] = [];
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      if (!full(i, j)) continue;
+      const a = j * (nx + 1) + i;
+      const b = a + nx + 1;
+      index.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  return index;
+}
+
 export class Backdrop {
   readonly group = new THREE.Group();
   private readonly shared: Record<string, THREE.IUniform>;
@@ -90,7 +116,7 @@ export class Backdrop {
       t.minFilter = THREE.LinearMipmapLinearFilter;
       t.needsUpdate = true;
     }
-    const geo = new THREE.PlaneGeometry(2, 2, 128, 72);
+    const geo = new THREE.PlaneGeometry(2, 2, GRID_X, GRID_Y);
     const uv = geo.attributes.uv as THREE.BufferAttribute;
     for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); // الصف الأول من الصورة أعلاها
     this.shared = {
@@ -103,6 +129,8 @@ export class Backdrop {
       range: { value: new THREE.Vector2(meta.near, meta.far) },
       eye: { value: new THREE.Vector3(0, CAMERA.height, 0) },
     };
+    const near = geo.clone();
+    near.setIndex(filledCells(maps, GRID_X, GRID_Y));
     const layer = (front: boolean) => {
       const mat = new THREE.ShaderMaterial({
         uniforms: { ...this.shared, frontDepth: { value: front ? FRONT_DEPTH : 0 } },
@@ -114,7 +142,7 @@ export class Backdrop {
         toneMapped: false,
         side: THREE.DoubleSide,
       });
-      const mesh = new THREE.Mesh(geo, mat);
+      const mesh = new THREE.Mesh(front ? near : geo, mat);
       mesh.frustumCulled = false;
       mesh.renderOrder = front ? 5 : -100;
       this.group.add(mesh);

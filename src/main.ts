@@ -61,6 +61,7 @@ async function start() {
     app.world = world;
     app.fit();
     await world.warm();
+    await app.hud.warm();
     app.screens.progress(1);
     app.open(world);
     Object.assign(window, { ready: true, game: app });

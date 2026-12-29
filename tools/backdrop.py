@@ -13,6 +13,8 @@ import sys
 import cv2
 import numpy as np
 
+from quilt import Canvas
+
 SRC, OUT = sys.argv[1], sys.argv[2]
 PREVIEW = sys.argv[sys.argv.index("--preview") + 1] if "--preview" in sys.argv else None
 
@@ -84,6 +86,11 @@ ground = ramp(ny, 0.43, 0.47)
 dirt = ramp(r - g, 0.02, 0.07) * ground
 grass = ground * (1 - 0.85 * dirt) * (1 - poly(P((490, 345), (870, 345), (880, 392), (490, 392)), 0.01))
 
+# ورق وسماء بلا ثمار: ما يصلح لسد مواضع الثمار المحذوفة
+fruit_px = canopy_zone * ramp(sat, 0.5, 0.62) * ramp(r - g, 0.03, 0.09) * ramp(v, 0.3, 0.4)
+fruit_px = np.maximum(fruit_px, canopy_zone * ramp(sat, 0.62, 0.72) * ramp(g - 1.02 * r, -0.12, -0.05) * ramp(-(g - r), -0.03, 0.0) * ramp(v, 0.6, 0.7))
+fruitless = (cv2.dilate(cv2.morphologyEx(fruit_px.astype(np.float32), cv2.MORPH_OPEN, np.ones((5, 5))), np.ones((9, 9))) < 0.4).astype(np.uint8)
+
 # ---------- العمق ----------
 vv = (0.5 - ny) * 2 * np.tan(FOV / 2)
 dy = np.cos(PITCH) * vv + np.sin(PITCH)
@@ -131,12 +138,58 @@ el, er = int(W * EXT_L), int(W * EXT_R)
 et, eb = int(H * EXT_T), int(H * EXT_B)
 
 
-def extend(a):
-    return cv2.copyMakeBorder(a, et, eb, el, er, cv2.BORDER_REFLECT_101)
+canvas = Canvas(im, et, eb, el, er)
+FH, FW = canvas.known.shape
+OV = 46  # تداخل القطع بالبكسل
+inside = canvas.known > 0
 
+# السماء تُقلب عند الحافة، فهي ملساء ولا يظهر فيها تناظر
+mirror = cv2.copyMakeBorder(im, et, eb, el, er, cv2.BORDER_REFLECT_101)
+sky_m = cv2.copyMakeBorder(cv2.erode(sky, np.ones((9, 9))), et, eb, el, er, cv2.BORDER_REFLECT_101)
+row = np.arange(FH)[:, None]
+use = ~inside & (sky_m > 0.75) & (row < et + H * 0.3)
+# طرفا التاج عند أعلى الصورة: القلب فيهما أسلم من قطعة لا يتصل غصنها بما تحتها
+col = (np.arange(FW)[None] - el) / W
+use |= ~inside & (row < et) & ((col < 0.165) | (col > 0.862))
+canvas.im[use] = mirror[use]
+canvas.known[use] = 255
+xs = np.arange(FW)[None].repeat(FH, 0).astype(np.float32) - el
+ys = np.arange(FH)[:, None].repeat(FW, 1).astype(np.float32) - et
+xs, ys = np.abs(xs), np.abs(ys)
+canvas.sx[use] = np.where(xs > W - 1, 2 * (W - 1) - xs, xs)[use]
+canvas.sy[use] = ys[use]
 
-full = extend(im)
-FH, FW = full.shape[:2]
+# الأعلى: ورق وثمار فقط، فلا تُنسخ قطعة من الجذع أو الأغصان الغليظة
+leafy_ok = ((canopy_zone > 0.5) & (cv2.dilate(brown * canopy, np.ones((5, 5))) < 0.75) | (sky > 0.5)).astype(np.uint8)
+leafy_ok = cv2.morphologyEx(leafy_ok, cv2.MORPH_CLOSE, np.ones((7, 7)))
+step = 150
+for x in range(el - 20, el + W + 20, step):
+    first = x == el - 20
+    canvas.patch(x - (0 if first else OV), 0, step + (0 if first else OV), et + OV, rows=(0, H * 0.24), cols=(W * 0.1, W * 0.9), ok=leafy_ok)
+# الأسفل: عشب من أسفل الصورة
+for x in range(el, el + W, 190):
+    canvas.patch(x - (OV if x > el else 0), et + H - OV, 190 + OV, eb + OV, rows=(H * 0.8, H), cols=(x - el - 900, x - el + 900))
+# الجانبان: من الصفوف نفسها، فيستمر الأفق والعشب على ارتفاعهما
+cw = el // 2 + 1
+for left in (True, False):
+    for col in range(2):
+        for y in range(0, FH, 150):
+            y0 = y - (OV if y else 0)
+            h = 150 + (OV if y else 0)
+            top_ = y0 - et
+            rows = (max(0, top_ - 7), min(H, top_ + h + 7))
+            if rows[1] - rows[0] < h:
+                rows = (0, h + 14) if top_ < 0 else (H - h - 14, H)
+            x0 = max(0, el - (col + 1) * cw) if left else el + W + col * cw - OV
+            canvas.patch(x0, y0, cw + OV, h, rows=rows, cols=(30, W * 0.42) if left else (W * 0.58, W - 30))
+# ثمار مرسومة في مواضع القطف الحية: يحل مكانها ورق، حتى لا يبقى رسم ما قُطف
+for cx, cy, rad_ in ((828, 381, 23), (764, 463, 23)):
+    sx_, sy_ = cx * W / 2720, cy * H / 1530
+    canvas.hole(sx_, sy_, rad_)
+    canvas.patch(int(sx_ + el) - 40, int(sy_ + et) - 40, 80, 80, rows=(H * 0.12, H * 0.36), cols=(W * 0.16, W * 0.46), ok=fruitless, slack=1.0, tight=True)
+assert canvas.known.min() == 255
+extend = canvas.sample
+full = canvas.im
 out_h = round(OUT_W * FH / FW)
 final = cv2.resize(full, (OUT_W, out_h), interpolation=cv2.INTER_AREA)
 blur = cv2.GaussianBlur(final, (0, 0), 1.1)
