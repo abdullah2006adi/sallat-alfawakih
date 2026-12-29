@@ -75,6 +75,26 @@ async function open(lesson, mode) {
   check('رسالة من غير الدرس تُهمل', (await g('game.lesson.level')) === 'hard');
   await p.close();
 }
+{
+  // قد يخفي الدرس الإطار إلى أن تصله الجاهزية
+  const p = await b.newPage();
+  await p.size(1180, 760, 1, false);
+  await p.eval(`(() => {
+    window.log = [];
+    addEventListener('message', (e) => log.push(e.data.type));
+    const f = document.body.appendChild(document.createElement('iframe'));
+    f.style.cssText = 'display:none;border:0;width:100%;height:700px';
+    f.src = ${JSON.stringify(game)};
+  })()`);
+  for (let i = 0; i < 400 && !(await p.eval('log.includes("ready")')); i++) await sleep(80);
+  check('إطار مخفي يكمل تحميله ويعلن الجاهزية', await p.eval('log.includes("ready")'));
+  await p.eval('document.querySelector("iframe").style.display = "block"');
+  for (let i = 0; i < 80 && !(await p.inFrame([0], 'Boolean(window.ready)')); i++) await sleep(100); // لم تصله أسئلة، فينتظرها مهلتها
+  await sleep(300);
+  check('وحين يظهر يملأ المشهد مساحته', await p.inFrame([0], 'innerWidth > 1000 && Math.abs(game.stage.camera.aspect - innerWidth / innerHeight) < 0.01'));
+  check('بلا أخطاء وهو مخفي', !p.logs.some((x) => /exception|\[error\]/.test(x)), p.logs.slice(-6).join('\n'));
+  await p.close();
+}
 await b.close();
 server.close();
 console.log(failed ? `فشل ${failed}` : 'نجحت كل فحوص الربط');
