@@ -103,7 +103,7 @@ export class Hud {
 
   private fit(text: string, w: number, h: number, safe: Insets) {
     const l = hudLayout(w, h, 1, safe);
-    const inner = () => l.bar.w - 2 * l.ends - l.bar.h * 0.5;
+    const inner = () => l.bar.w - 2 * l.ends - l.bar.h * 0.85; // هامش يفصل السؤال عن المحاولات والتقدم
     return fitQuestion(text, inner, l.bar.h);
   }
 
@@ -263,9 +263,9 @@ export class Hud {
         { transform: 'translate(-50%,-90%) scale(1.15)', opacity: 1, offset: 0.2 },
         { transform: 'translate(-50%,-110%) scale(1)', opacity: 1, offset: 0.42 },
         { transform: `translate(calc(-50% + ${dx * 0.7}px), calc(-60% + ${dy * 0.86}px)) scale(.8)`, opacity: 1, offset: 0.82 },
-        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.5)`, opacity: 0.2 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.5)`, opacity: 0 },
       ],
-      { duration: 780, easing: 'ease-in-out', fill: 'forwards' },
+      { duration: 780, easing: 'ease-in-out' },
     );
     a.onfinish = () => {
       this.setPoints(points);

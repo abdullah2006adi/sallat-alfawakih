@@ -43,7 +43,7 @@ export function hudLayout(w: number, h: number, lines = 1, safe: Insets = NO_INS
     points: { x: bar.x + bar.w - inset - tabW, y: bar.y + bar.h, w: tabW, h: tabH },
     time: { x: bar.x + inset, y: bar.y + bar.h, w: tabW, h: tabH },
     pause: { x: Math.max(safe.l, 6), y: Math.max(safe.t + 4, bar.y + (one - pauseSize) / 2), w: pauseSize, h: pauseSize },
-    ends: clamp(barW * 0.125, 62, 210),
+    ends: clamp(barW * 0.125, 76, 210), // أقله يتسع لعبارة «السؤال 2 من 3» على أصغر هاتف
     font: lines > 1 ? one * 0.43 : one * 0.5,
     tabFont: Math.min(tabH * 0.58, (tabW - tabH) / 4.2), // يتسع اللسان لكلمة «النقاط» ورقمين
     small: Math.max(10.5, one * 0.22),

@@ -1,5 +1,5 @@
 // الخلفية: صورة مسقطة من الكاميرا المرجعية على شبكة لها عمق، فيتحرك القريب أكثر من البعيد عند ميل الكاميرا.
-// الطبقة الأمامية هي الشبكة نفسها مرسومة بعد الرجال بقناع، فتمر الأغصان والأعشاب أمامهم وتنطبق على ما تحتها تماماً.
+// الطبقة الأمامية هي الشبكة نفسها مرسومة بعد الرجال بقناع، فيغطي العشب أسفل أقدامهم وينطبق على ما تحته تماماً.
 import * as THREE from 'three';
 import { CAMERA } from '../config';
 import { rad } from '../core/math';
@@ -72,20 +72,13 @@ void main() {
     if (a < 0.004) discard;
   }
   vec3 c = texture2D(map, p).rgb;
-  if (frontDepth > 0.0) {
-    // حافة الورقة في الصورة ممزوجة بلون السماء. يُنزع منها، وإلا ظهرت هالة فاتحة فوق الثمار والأيدي
-    float solid = clamp((0.70 - c.b) / 0.52, 0.0, 1.0);
-    a *= smoothstep(0.12, 0.85, solid);
-    if (a < 0.01) discard;
-    c = clamp((c - (1.0 - solid) * vec3(0.96, 0.9, 0.72)) / max(solid, 0.3), 0.0, 1.0);
-  }
   vec2 d = vFrame - vec2(0.5, 0.46);
   c *= 1.0 - vignette * smoothstep(0.28, 0.78, length(d * vec2(1.0, 0.92)));
   gl_FragColor = vec4(c, a);
   #include <colorspace_fragment>
 }`;
 
-/** فهرس مثلثات الخلايا التي فيها أغصان أو عشب أمامي، مع خلية زيادة حولها لتمايلها. بقية الشاشة لا تُرسم مرتين. */
+/** فهرس مثلثات الخلايا التي فيها عشب أمامي، مع خلية زيادة حولها لتمايله. بقية الشاشة لا تُرسم مرتين. */
 function filledCells(maps: THREE.Texture, nx: number, ny: number): number[] {
   const c = document.createElement('canvas');
   c.width = nx * 2;

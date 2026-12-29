@@ -88,7 +88,7 @@ export class Stock {
   private readonly leafGeo = leafShape();
   /** بلا إضاءة كالأوراق المرسومة حولها، فلا تسودّ والشمس خلفها. */
   private readonly leafMat = new THREE.MeshBasicMaterial({ map: leafTexture(), side: THREE.DoubleSide, vertexColors: true, toneMapped: false });
-  private readonly twigMat = new THREE.MeshStandardMaterial({ color: '#4a3520', roughness: 0.95 });
+  private readonly twigMat = new THREE.MeshBasicMaterial({ color: '#51432f', toneMapped: false });
   private touch = false;
 
   constructor(private readonly kit: FruitKit) {
@@ -120,7 +120,7 @@ export class Stock {
       new THREE.Vector3(0.05 * lean, long * 0.5, -0.03),
       new THREE.Vector3((0.1 + 0.08 * r(2)) * lean, long, -0.09),
     ]);
-    // يغلظ كلما صعد
+    // يغلظ كلما صعد، ثم يدق طرفه بين الأوراق
     const tube = new THREE.TubeGeometry(curve, 12, 1, 6);
     const rings = tube.attributes.position;
     const c0 = new THREE.Vector3();
@@ -128,7 +128,7 @@ export class Stock {
     for (let i = 0; i < rings.count; i++) {
       const t = Math.floor(i / 7) / 12;
       curve.getPointAt(t, c0);
-      v0.fromBufferAttribute(rings, i).sub(c0).multiplyScalar(0.0035 + 0.006 * t).add(c0);
+      v0.fromBufferAttribute(rings, i).sub(c0).multiplyScalar((0.0032 + 0.0048 * t) * (1 - smooth((t - 0.72) / 0.28))).add(c0);
       rings.setXYZ(i, v0.x, v0.y, v0.z);
     }
     const stem = new THREE.Mesh(tube, this.twigMat);
