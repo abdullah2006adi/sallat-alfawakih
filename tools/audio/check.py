@@ -105,7 +105,7 @@ def main():
     sheet(loop("ambience", index["ambience"]) + loop("rhythm", index["rhythm"]), 2, os.path.join(ROOT, "work", "audio", "sheet-3.jpg"))
     size = {f: os.path.getsize(os.path.join(OUT, f)) / 1024 for f in sorted(os.listdir(OUT))}
     print("\n" + "، ".join(f"{k} {v:.0f}" for k, v in size.items()), f"= {sum(size.values()):.0f} KB")
-    need(sum(size.values()) <= 900, "الحجم فوق 900 كيلوبايت")
+    need(sum(size.values()) <= 1150, "الحجم فوق 1150 كيلوبايت")
     print("\n".join(["", "مخالفات:"] + bad) if bad else "\nكل الحدود محققة")
     sys.exit(1 if bad else 0)
 

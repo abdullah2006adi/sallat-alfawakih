@@ -73,13 +73,16 @@
 |---|---|---|
 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios LLC | Slit Drum، Woodblock، Cajon، Shaker Small، Frame Drum، Darbuka |
 | [BigSoundBank](https://bigsoundbank.com/licenses.html) | Joseph SARDIN | الأسماء في الجدول التالي |
+| [Voice Clip Pack - Male Adventurer RPG](https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg) | Brandon Song (wolfwoot) | صوت الفتى: attack1، attack2، attack4، attack6، attack7، attack8، attackbig3، jump1 |
+| [Male Grunt/Yelling sounds](https://opengameart.org/content/male-gruntyelling-sounds) | HaelDB، واختير CC0 من رخصتيه | صوت الفلاح: 1yell1، 1yell2، 1yell7، 1yell9، 1yell15، 1yell16 |
+| [15 vocal male strain/hurt/pain/jump sounds](https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds) | qubodup | صوت الشيخ: slightscream-01، 02، 03، 06، 08، 09، 11، 14 |
 
 صفحة كل صوت من BigSoundBank هي `https://bigsoundbank.com/<الاسم>.html`:
 
 | النوع | الأسماء |
 |---|---|
 | السلة والخشب والورق | canvas-bag-on-floor-s0576، creaking-of-wicker-s0865، broken-twigs-1-s1299، steps-on-the-twigs-s1301، miscanthus-sinensis-1-s1811، miscanthus-sinensis-2-s1812، miscanthus-sinensis-3-s1813، miscanthus-sinensis-5-s1815 |
-| النَّفَس والهواء | sigh-by-the-mouth-s1405، breathless-man-s1103، whoosh-3-s1795، whoosh-4-s1796، whoosh-7-s1800، whoosh-8-s1801 |
+| الهواء | whoosh-3-s1795، whoosh-4-s1796، whoosh-5-s1797، whoosh-10-s1798، whoosh-6-s1799، whoosh-7-s1800، whoosh-8-s1801، whoosh-9-s1802 |
 | الريح | wind-in-a-tree-s0659، wind-in-shrub-s0907 |
 | الطيور | common-blackbird-5-s3478، common-blackbird-17-s3490، common-blackbird-26-s3499، eurasian-blackcap-3-s3468، robin-4-s1670، robin-6-s1672 |
 

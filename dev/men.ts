@@ -62,7 +62,7 @@ rows.forEach(([style, slotIndex], row) => {
   const plan: ThrowPlan = {
     id: 1, thrower: i, style: style as ThrowStyle, kind, slot: slotIndex, question: 0, radius,
     pickAt: T0, grabAt: T0 + THROW.lead - THROW.grab, revealAt: T0 + THROW.lead - THROW.reveal, releaseAt: T0 + THROW.lead,
-    word: '', correct: true, start, arc: null, waits: 0, state: 'planned',
+    word: '', correct: true, start, arc: null, waits: 0, shouted: false, state: 'planned',
   };
   const r0 = handRadius(kind, radius);
   const c = THROWERS[i];

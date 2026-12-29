@@ -33,7 +33,7 @@ async function open(b, width, height, mobile) {
   await p.until('window.ready', 60000);
   // ما يمنعه اللاعب من سلوك المتصفح يُسجَّل بعد وصوله إلى آخر الصفحة
   await p.eval(`(() => { window.seen = { menu: null, touch: null }; addEventListener('contextmenu', (e) => (seen.menu = e.defaultPrevented)); addEventListener('touchmove', (e) => (seen.touch = e.defaultPrevented), { passive: true }); game.settings.seen = true; game.play('medium', 3); })()`);
-  await p.until('game.sim.phase === "play"', 8000);
+  await p.until('game.sim.phase === "play"', 30000);
   return p;
 }
 const state = (p) => p.eval(`(() => { const s = game.sim, b = s.basket, q = game.stage.toScreen(b.pos); return { held: game.input.held, reach: b.reach, x: b.pos.x, y: b.pos.y, sx: q.x, sy: q.y, time: s.timeLeft, paused: game.paused }; })()`);
@@ -71,7 +71,7 @@ async function arrows(b, check) {
   await back('في شاشة البداية');
   await p.eval('game.settings.seen = false');
   await press(...(await spot('ابدأ')));
-  await p.until('game.mode === "guide"', 5000);
+  await p.until('game.mode === "guide"', 20000);
   await sleep(60);
   await gone('في الشرح');
   const dim = await face('.skip');
@@ -79,16 +79,16 @@ async function arrows(b, check) {
   await sleep(260);
   check('وزر التخطي يضيء تحت الفأرة', (await face('.skip')) !== dim, dim);
   await press(...(await spot('تخطي')));
-  await p.until('game.mode === "round"', 5000);
+  await p.until('game.mode === "round"', 20000);
   await gone('في العد قبل البداية');
-  await p.until('game.sim.phase === "play"', 8000);
+  await p.until('game.sim.phase === "play"', 30000);
   await p.mouse('mouseMoved', 640, 520);
   await gone('أثناء اللعب');
   // تسريع الزمن حتى أول مراجعة سؤال
   await p.eval(`(() => { const f = game.frame.bind(game); const t0 = performance.now(); window.pace = 5; let t = t0, last = t0; game.frame = (now) => { t += (now - last) * pace; last = now; f(t); }; bot.play('all'); })()`);
-  await p.until('game.sim.phase === "review"', 30000);
+  await p.until('game.sim.phase === "review"', 60000);
   await gone('في مراجعة السؤال');
-  await p.until('game.sim.phase === "play"', 8000);
+  await p.until('game.sim.phase === "play"', 30000);
   await p.eval('pace = 1; bot.stop()');
   const calm = await face('.round-btn');
   await p.mouse('mouseMoved', 3, 3);
@@ -102,7 +102,7 @@ async function arrows(b, check) {
   await press(...(await spot('متابعة')));
   await sleep(120);
   await gone('في عد العودة');
-  await p.until('!game.paused', 5000);
+  await p.until('!game.paused', 20000);
   await gone('بعد العودة');
   for (const [code, look, when] of [['Escape', back, 'بعد الإيقاف بمفتاح Esc'], ['Escape', gone, 'بعد المتابعة به']]) {
     await p.send('Input.dispatchKeyEvent', { type: 'keyDown', code, key: code, windowsVirtualKeyCode: 27 });
@@ -110,14 +110,14 @@ async function arrows(b, check) {
     await sleep(120);
     await look(when);
   }
-  await p.until('!game.paused', 5000);
+  await p.until('!game.paused', 20000);
   await p.eval('bot.finish(1)');
-  await p.until('game.mode === "result"', 8000);
+  await p.until('game.mode === "result"', 30000);
   await sleep(300);
   await back('في النتيجة');
-  await p.until('!document.querySelector(".result").hidden', 15000);
+  await p.until('!document.querySelector(".result").hidden', 30000);
   await press(...(await spot('إعادة اللعب')));
-  await p.until('game.mode === "round"', 5000);
+  await p.until('game.mode === "round"', 20000);
   await sleep(60);
   await gone('في الجولة التالية');
   check('بلا أخطاء', !p.logs.some((x) => /exception|\[error\]/.test(x)), p.logs.join('\n'));

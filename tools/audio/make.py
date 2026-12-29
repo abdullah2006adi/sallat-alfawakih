@@ -14,9 +14,10 @@
 import json
 import os
 import sys
+from functools import partial
 
 import numpy as np
-from scipy.ndimage import maximum_filter1d
+from scipy.ndimage import maximum_filter1d, uniform_filter1d
 from scipy.signal import fftconvolve
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -39,6 +40,11 @@ CEILING = 0.6  # أعلى ذروة لأي مؤثر منفرد، حتى يبقى 
 
 def bsb(n, a=0.0, d=None):
     return load(os.path.join(SRC, "bigsoundbank", f"{n}.wav"), mono=True, start=a, dur=d)
+
+
+def voice(folder, name):
+    ext = "flac" if folder == "qubodup" else "wav"
+    return load(os.path.join(SRC, "voices", folder, f"{name}.{ext}"), mono=True)
 
 
 def vcsl(name):
@@ -77,8 +83,7 @@ WICKER = Bank(bsb, [("0865", a, d) for a, d in ((14.98, 0.2), (21.18, 0.2), (6.6
 TWIG = Bank(bsb, [("1299", a, 0.09) for a in (0.64, 0.76, 1.27, 1.62)])
 BRANCH = Bank(bsb, [("1301", 0.585, 0.2), ("1301", 4.02, 0.32), ("1301", 13.72, 0.2), ("1301", 2.15, 0.2)])
 LEAF = Bank(bsb, [("1813", 0.05, 1.3), ("1815", 3.0, 1.3), ("1812", 0.25, 1.3), ("1811", 0.4, 1.3)])
-BREATH = Bank(bsb, [("1405", 2.0, 0.6), ("1103", 8.32, 0.5), ("1405", 2.12, 0.6), ("1103", 1.36, 0.55)])
-SWING = Bank(bsb, [("1796",), ("1800",), ("1795",), ("1801",)])
+SWING = Bank(bsb, [("1795",), ("1796",), ("1797",), ("1798",), ("1799",), ("1800",), ("1801",), ("1802",)])
 
 
 # ---------- لبنات ----------
@@ -169,34 +174,127 @@ def crack(i):
     return room(o, 0.05)
 
 
-def effort(i):
-    """زفرة قصيرة عند الرمي، بلا صوت من الحنجرة."""
-    y = shelf(filt(pitch(BREATH[i], (0.96, 0.92, 1.06, 1.0)[i]), "high", 260), 3500, -4)
-    d = (0.34, 0.36, 0.3, 0.38)[i]
-    y = y[: int(d * SR)]
-    y = y * env(len(y), [(0, 0), (0.035, 1), (0.09, 0.85), (d * 0.6, 0.35), (d, 0)])
-    return room(y / np.abs(y).max(), 0.05)
+# كل رجل بصوته: (المجلد، درجته، ما يُرفع من وضوحه ليُسمع في سماعة الجوال، أربع صيحات للثمرة الخفيفة ثم أربع للثقيلة)، ولكل صيحة تعديل درجتها
+MEN = (
+    ("song", 1.02, 1.5, (("attack2", 1), ("attack4", 1), ("attack8", 1), ("jump1", 1), ("attack1", 1), ("attack7", 1), ("attackbig3", 1), ("attack6", 1))),
+    ("haeldb", 0.93, 0, (("1yell15", 1), ("1yell9", 1), ("1yell16", 1), ("1yell1", 1), ("1yell7", 1), ("1yell2", 0.9), ("1yell9", 0.88), ("1yell1", 0.88))),
+    ("qubodup", 0.8, 6, (("slightscream-01", 1), ("slightscream-11", 1), ("slightscream-08", 1), ("slightscream-02", 1), ("slightscream-03", 1), ("slightscream-14", 1), ("slightscream-06", 1), ("slightscream-09", 1))),
+)
+LEAD = 0.05  # ما يسبق اشتداد الصيحة في أول المقطع
 
 
-def whoosh(i):
-    """من لحظة الانطلاق إلى الوصول بعد 1.7 ثانية: لفحة الذراع، ثم هواء يعلو وتشتد حدته كلما اقتربت الثمرة."""
-    T = 1.7
-    n = int((T + 0.07) * SR)
-    t = np.arange(n) / SR
-    u = np.clip(t / T, 0, 1)
-    r = np.random.default_rng(40 + i)
-    white = r.standard_normal((n, 1))
-    centre = np.log((360, 330, 390, 345)[i]) + np.log(3.1) * u ** 1.5
-    y = np.zeros((n, 1))
-    for f in np.geomspace(240, 3600, 12):
-        y += filt(white, "band", (f / 1.28, f * 1.28)) * np.exp(-(((np.log(f) - centre) / 0.36) ** 2) / 2)[:, None]
-    spin = np.cumsum((7 + 4 * u) * (1 + 0.12 * np.interp(t, np.linspace(0, T + 0.1, 9), r.standard_normal(9)))) / SR
-    y *= (1 - 0.32 * (0.5 + 0.5 * np.sin(2 * np.pi * spin)))[:, None]
-    y *= ((0.9 / (4.6 * (1 - u) + 0.9)) ** 0.75 * np.interp(t, [0, 0.12, T - 0.03, T + 0.07], [0, 1, 1, 0]))[:, None]
-    s = SWING[i]
-    p = int(np.abs(s).argmax())
-    s = fade(filt(s[max(0, p - int(0.07 * SR)) : p + int(0.28 * SR)], "high", 170), 0.05, 0.2)
-    return mix(y / np.abs(y).max(), s / np.abs(s).max(), 0, 0.5)
+def shout(who, i):
+    """صيحة جهد قصيرة لحظة الرمي. يشتد الصوت بعد LEAD تماماً في كل المقاطع، فيوافق خروج الثمرة من اليد."""
+    folder, ratio, clear, names = MEN[who]
+    name, r = names[i]
+    x = pitch(voice(folder, name), ratio * r)
+    e = envelope(x, 0.02)
+    a = int(np.argmax(e > e.max() * 0.35)) - int(LEAD * SR)
+    x = x[a:] if a > 0 else np.vstack([silence(-a / SR), x])
+    e = envelope(x, 0.02)
+    b = np.where(e > e.max() * db(-26))[0][-1]
+    x = shelf(peak_eq(filt(x[: min(b, int(0.52 * SR))], "high", 130), 1300, clear, 0.6), 5200, -3)
+    return room(fade(x, 0.02, 0.09), 0.05)
+
+
+# ---------- الثمرة في الهواء ----------
+
+# كلها من لفحات هواء مسجلة. النغمة المصنوعة تُسمع كصوت الأشباح، والرفرفة المنتظمة كالمروحية، فلا تُستعملان
+AIR = 1.7  # مدة الطيران في هذه الأصوات، والمحرك يضبطها على مدة كل رمية
+
+
+def peak1(y):
+    return y / np.abs(y).max()
+
+
+def swish(k, ratio, lp=6500, hp=150):
+    """لفحة قصيرة كما سُجلت، بدرجة أعلى أو أخفض."""
+    s = SWING[k]
+    p = int(envelope(s, 0.02).argmax())
+    y = pitch(s[max(0, p - int(0.16 * SR)) : p + int(0.2 * SR)], ratio)
+    return peak1(fade(filt(filt(y, "high", hp), "low", lp), 0.05, 0.09))
+
+
+def swell(k, ratio, length, peak, seed, power=1.15):
+    """اللفحة نفسها ممدودة إلى length ثانية وذروتها عند peak: يؤخذ تطور طيفها ويُملأ بهواء جديد، فلا تتقطع ولا ترن."""
+    n, hop = 2048, 256
+    w = np.hanning(n)
+    s = SWING[k]
+    p = int(envelope(s, 0.02).argmax())
+    s = np.pad(s[max(0, p - int(0.22 * SR)) : p + int(0.26 * SR), 0], n)
+    spec = np.stack([np.abs(np.fft.rfft(s[a : a + n] * w)) for a in range(0, len(s) - n, 64)])
+    spec = uniform_filter1d(uniform_filter1d(spec, 15, axis=1), 9, axis=0)
+    e = np.sqrt((spec ** 2).sum(1))
+    e /= e.max()
+    heard = np.where(e > 0.05)[0]
+    m = int(length * SR / hop)
+    at = np.interp(np.arange(m) * hop / SR, [0, peak, length], [heard[0], e.argmax(), heard[-1]])
+    i = np.minimum(at.astype(int), len(spec) - 2)
+    f = (at - i)[:, None]
+    g = spec[i] * (1 - f) + spec[i + 1] * f
+    g *= (np.interp(at, np.arange(len(e)), e) ** power / np.sqrt((g ** 2).sum(1)))[:, None]
+    bins = np.arange(n // 2 + 1)
+    white = np.random.default_rng(seed).standard_normal(m * hop + n)
+    y = np.zeros(len(white))
+    for j in range(m):
+        o = slice(j * hop, j * hop + n)
+        y[o] += np.fft.irfft(np.fft.rfft(white[o] * w) * np.interp(bins / ratio, bins, g[j])) * w
+    return peak1(fade(y[n // 2 :][: int(length * SR), None], 0.25, 0.02))
+
+
+def fly(k, ratio, seed, long=1.08, bed=0.13):
+    """لفحة الذراع، ثم خيط هواء خافت، ثم لفحة الوصول التي تعلو حتى السلة."""
+    y = mix(silence(AIR + 0.07), swish(k + 3, ratio * 1.1), 0, 0.42)
+    y = mix(y, swell(k + 5, ratio, AIR + 0.05, 0.9, seed, 0.35), 0, bed)
+    return mix(y, swell(k, ratio, long, long * 0.8, seed + 1), AIR - 0.1 - long * 0.8)
+
+
+def arrive(y):
+    n = int((AIR + 0.07) * SR)
+    return y[:n] * env(min(n, len(y)), [(0, 0), (0.02, 1), (AIR - 0.02, 1), (AIR + 0.07, 0)])
+
+
+def air_swift(i):
+    """لفحة حريرية خفيفة: للتفاح والبرتقال والليمون."""
+    return arrive(shelf(fly((1, 0, 4, 6)[i], (1.9, 2.0, 2.4, 2.1)[i], 200 + 2 * i), 1500, 5))
+
+
+def air_leaf(i):
+    """لفحة ومعها حفيف ورقها: للمانجو والكمثرى والأناناس."""
+    x = filt(filt(pitch(LEAF[i], 0.74), "high", 600), "low", 4500)[: int(AIR * SR)]
+    x = x / np.maximum(envelope(x, 0.15), 1e-6)[:, None] ** 0.6
+    x = peak1(x) * env(len(x), [(0, 0.2), (0.6, 0.35), (AIR, 1)])
+    return arrive(mix(fly((1, 4, 0)[i], (1.35, 1.7, 1.45)[i], 220 + 2 * i), x, 0, (0.42, 0.2, 0.36)[i]))
+
+
+def air_twirl(i):
+    """لفحات متتابعة تتسارع وتعلو، كعصا تدور في الهواء: للموز."""
+    y = mix(silence(AIR + 0.07), swell(5, 1.3, AIR + 0.05, 1.3, 240 + i, 0.5), 0, 0.2)
+    at = 0.0
+    for k, gap in enumerate(((0.32, 0.31, 0.29, 0.27, 0.25, 0.24), (0.35, 0.33, 0.31, 0.28, 0.27, 0.25), (0.3, 0.29, 0.28, 0.27, 0.25, 0.25))[i]):
+        y = mix(y, swish((1, 6, 0, 5, 1, 0)[k] + (0, 3, 5)[i], (1.5, 1.38, 1.62)[i] * (1 + 0.03 * k)), at, 0.42 + 0.115 * k)
+        at += gap
+    return arrive(shelf(y, 1500, 5))
+
+
+def air_beads(i):
+    """لفحة ومعها خشخشة حبات خفيفة متفرقة: للعنب والرمان."""
+    r = np.random.default_rng(260 + i)
+    y = fly((0, 1, 4)[i], (1.7, 1.6, 1.8)[i], 270 + 2 * i)
+    at, k = 0.2, 0
+    while at < AIR - 0.12:
+        y = mix(y, hit(SHAKE[k], r.uniform(0.42, 0.54), hp=700, lp=4200, damp=0.035, lead=0.012), at, (0.16 + 0.26 * at / AIR) * r.uniform(0.7, 1.2))
+        at += r.uniform(0.09, 0.21)
+        k += 1
+    return arrive(y)
+
+
+def air_deep(i):
+    """لفحتان غليظتان بطيئتان: للبطيخ والشمام والقرع."""
+    k, q = ((0, 0.84), (1, 0.92), (4, 1.0))[i]
+    y = mix(silence(AIR + 0.07), swish(k + 3, q * 1.1, 3500, 80), 0, 0.5)
+    y = mix(y, swell(k + 1, q, 1.05, 0.5, 280 + 2 * i, 0.9), 0.1, 0.34)
+    return arrive(filt(mix(y, swell(k, q, 1.15, 0.92, 281 + 2 * i), 0.68), "low", 3400, 1))
 
 
 def creak(i):
@@ -359,8 +457,13 @@ def click(i):
 SFX = {
     "pluck": (pluck, 4, -17.5, 0.04, {}),
     "crack": (crack, 4, -19, 0.05, {}),
-    "effort": (effort, 4, -21.5, 0.03, {}),
-    "whoosh": (whoosh, 4, -28, 0.02, {"roll": 0}),  # بعدها محسوب في الصوت نفسه
+    **{f"voice-{k}": (partial(shout, k), 8, -17, 0.03, {"steps": 2, "roll": 0.2}) for k in range(3)},
+    # بعد الثمرة محسوب في الصوت نفسه، فلا يخفضه المحرك مرة أخرى
+    "air-swift": (air_swift, 4, -25.5, 0.02, {"roll": 0}),
+    "air-leaf": (air_leaf, 3, -25.5, 0.02, {"roll": 0}),
+    "air-twirl": (air_twirl, 3, -25.5, 0.02, {"roll": 0}),
+    "air-beads": (air_beads, 3, -25.5, 0.02, {"roll": 0}),
+    "air-deep": (air_deep, 3, -25, 0.02, {"roll": 0}),
     "creak": (creak, 5, -27, 0.04, {}),
     "land": (land, 12, -18.5, 0.03, {"steps": 3}),
     "rim": (rim, 3, -20.5, 0.04, {}),

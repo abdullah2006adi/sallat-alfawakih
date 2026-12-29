@@ -72,6 +72,26 @@ describe('مدير الرمي', () => {
     }, 120000);
   }
 
+  it('لكل رمية صيحة واحدة، تسبق خروج الثمرة من اليد بلحظة', () => {
+    const gaps: number[] = [];
+    for (const level of LEVEL_IDS)
+      for (let seed = 0; seed < 14; seed++) {
+        const sim = game(level, seed);
+        const at = new Map<number, number>();
+        run(sim, seed % 2 ? idle : perfect, STEP, (e) => {
+          if (e.type === 'shout') {
+            expect(at.has(e.plan.id)).toBe(false);
+            at.set(e.plan.id, sim.time);
+          }
+          if (e.type === 'release') gaps.push(sim.time - at.get(e.flight.plan.id)!);
+        });
+      }
+    const early = gaps.filter((g) => g > THROW.shout + 0.03);
+    console.log(`${gaps.length} رمية، وصيحة ${early.length} منها أبكر من موعدها، وأبكرها قبل الرمية بـ ${Math.max(...gaps).toFixed(3)} ث`);
+    expect(Math.min(...gaps)).toBeGreaterThan(THROW.shout - 0.02);
+    expect(early.length / gaps.length).toBeLessThan(0.01);
+  });
+
   it('كل الأنواع تُرمى، ولكل نوع مصدر', () => {
     const seen = new Set<string>();
     for (let seed = 0; seed < 12; seed++) run(game('hard', seed), idle, STEP, (e) => e.type === 'release' && seen.add(e.flight.plan.kind));

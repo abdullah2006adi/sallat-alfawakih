@@ -5,21 +5,31 @@ import rhythmUrl from '../assets/audio/rhythm.mp3?url';
 import index from '../assets/audio/sfx.json';
 import sfxUrl from '../assets/audio/sfx.mp3?url';
 import { CAMERA } from '../config';
+import type { AirSound } from '../core/fruits';
 import { loopOf, markerAt, pick, seal, stepOf, type LoopMeta } from './sprite';
 
 export type SfxName =
-  | 'pluck' | 'crack' | 'effort' | 'whoosh' | 'creak' | 'land' | 'rim' | 'good' | 'bad' | 'fade'
-  | 'question' | 'questionEnd' | 'mastery' | 'count' | 'go' | 'tick' | 'end' | 'click';
+  | 'pluck' | 'crack' | 'creak' | 'land' | 'rim' | 'good' | 'bad' | 'fade'
+  | 'question' | 'questionEnd' | 'mastery' | 'count' | 'go' | 'tick' | 'end' | 'click'
+  | `voice-${0 | 1 | 2}` // صيحة الشاب ثم الفلاح ثم الشيخ لحظة الرمي
+  | `air-${AirSound}`; // الثمرة في الهواء بحسب نوعها
+
+export interface Place {
+  x: number;
+  y: number;
+  z: number;
+}
 
 /** الموضع بالمتر، والكاميرا عند (0, 1.12, 0) تنظر نحو -Z. بلا موضع يُسمع الصوت في الوسط بكامل مستواه. */
-export interface PlayOptions {
-  x?: number;
-  y?: number;
-  z?: number;
+export interface PlayOptions extends Partial<Place> {
   gain?: number;
   rate?: number;
   delay?: number; // بالثانية
-  amount?: number; // امتلاء السلة من 0 إلى 1، لصوت land
+  amount?: number; // من 0 إلى 1: امتلاء السلة لصوت land، وثقل الثمرة لصيحة الرامي
+  to?: Place; // يسير الصوت من موضعه إلى هنا
+  travel?: number; // في هذه المدة بالثانية
+  from?: number; // يبدأ من وسط الصوت، بعد هذه المدة من زمن اللعب
+  tag?: number; // رقم الثمرة التي يتبعها، ليسكت معها
 }
 
 interface Sound {
@@ -32,7 +42,7 @@ interface Sound {
 }
 
 interface Voice {
-  name?: SfxName;
+  tag?: number;
   src: AudioBufferSourceNode;
   gain: GainNode;
 }
@@ -110,6 +120,11 @@ export class GameAudio {
     } catch {
       // قيمة غير صالحة أو سياق مغلق: لا يتوقف اللعب لأجل صوت
     }
+  }
+
+  /** يخفت صوت ثمرة بعينها، أو أصوات كل الثمار والرماة إن لم يُذكر رقم. */
+  hush(tag?: number, tau = 0.03): void {
+    for (const v of this.voices) if (v.tag !== undefined && (tag === undefined || v.tag === tag)) this.release(v, tau);
   }
 
   setVolumes(v: { sfx: number; ambience: number; rhythm: number }): void {
@@ -203,16 +218,24 @@ export class GameAudio {
     const s = SOUNDS[name];
     const t = Math.max(c.currentTime, 0.06) + Math.max(0, o.delay ?? 0); // في أول 60 جزءاً من الألف يستقر المحدِّد
     const last = this.last[name];
-    if (last && Math.abs(t - last.t) < 0.04) return; // الصوت نفسه مرتين في لحظة واحدة يعلو ولا يفيد
+    if (last && !o.from && Math.abs(t - last.t) < 0.04) return; // الصوت نفسه مرتين في لحظة واحدة يعلو ولا يفيد
     const n = s.at.length / (s.steps ?? 1);
     const i = pick(n, last?.i);
     this.last[name] = { i, t };
     const [at, length] = s.at[stepOf(o.amount ?? 0, s.steps ?? 1) * n + i];
+    const rate = (o.rate ?? 1) * (1 + s.vary * (2 * Math.random() - 1));
+    const skip = (o.from ?? 0) * rate;
+    if (skip >= length) return;
 
     const placed = o.x !== undefined || o.y !== undefined || o.z !== undefined;
-    const src = new AudioBufferSourceNode(c, { buffer, playbackRate: (o.rate ?? 1) * (1 + s.vary * (2 * Math.random() - 1)) });
+    const src = new AudioBufferSourceNode(c, { buffer, playbackRate: rate });
     // التوزيع بين السماعتين يخفض صوت الوسط 3 ديسيبل، فيُعاد هنا
-    const gain = new GainNode(c, { gain: s.gain * (o.gain ?? 1) * (1 - 0.15 * Math.random()) * (placed ? Math.SQRT2 : 1) });
+    const level = s.gain * (o.gain ?? 1) * (1 - 0.15 * Math.random()) * (placed ? Math.SQRT2 : 1);
+    const gain = new GainNode(c, { gain: level });
+    if (skip) {
+      gain.gain.setValueAtTime(0, t); // بداية من وسط الموجة، فلا تفرقع
+      gain.gain.linearRampToValueAtTime(level, t + 0.08);
+    }
     src.connect(gain);
     if (placed) {
       const panner = new PannerNode(c, {
@@ -224,18 +247,25 @@ export class GameAudio {
         positionY: o.y ?? CAMERA.height,
         positionZ: o.z ?? -MIX.near,
       });
+      if (o.to) {
+        const end = t + (o.travel ?? (length - skip) / rate);
+        for (const [p, v] of [[panner.positionX, o.to.x * MIX.wide], [panner.positionY, o.to.y], [panner.positionZ, o.to.z]] as const) {
+          p.setValueAtTime(p.value, t);
+          p.linearRampToValueAtTime(v, end);
+        }
+      }
       gain.connect(panner).connect(this.bus.sfx);
     } else gain.connect(this.bus.sfx);
-    src.start(t, at + this.shift, length);
+    src.start(t, at + this.shift + skip, length - skip);
 
     if (s.duck) {
-      for (const v of this.voices) if (v.name === 'whoosh') this.release(v, 0.08); // الثمار التي في الهواء تلاشت
+      this.hush(undefined, 0.08); // الثمار التي في الهواء تلاشت
       const g = this.duck.gain;
       g.cancelScheduledValues(t);
       g.setTargetAtTime(MIX.duck, t, 0.06);
       g.setTargetAtTime(1, t + length, 0.45);
     }
-    const voice: Voice = { name, src, gain };
+    const voice: Voice = { tag: o.tag, src, gain };
     this.voices.push(voice);
     if (this.voices.length > MIX.voices) this.release(this.voices.shift()!, 0.015);
     src.onended = () => {
@@ -246,6 +276,7 @@ export class GameAudio {
 
   private release(v: Voice, tau: number): void {
     const t = this.ctx!.currentTime;
+    v.gain.gain.cancelScheduledValues(t);
     v.gain.gain.setTargetAtTime(0, t, tau);
     v.src.stop(t + tau * 6);
   }

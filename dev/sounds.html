@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>أصوات سلة الثمار</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; min-height: 100vh; background: linear-gradient(#38451c, #1b2310); color: #f6ecd2; font: 17px/1.7 Cairo, 'Segoe UI', Tahoma, sans-serif; }
+      main { max-width: 860px; margin: auto; padding: 28px 20px 48px; }
+      h1 { margin: 0; font-size: 30px; }
+      h2 { margin: 30px 0 2px; font-size: 21px; color: #ffd97c; }
+      p { margin: 0 0 12px; }
+      .row { display: flex; flex-wrap: wrap; gap: 10px; }
+      button { padding: 8px 20px; border: 1.5px solid #b59a66; border-radius: 99px; background: #2a3416; color: inherit; font: inherit; cursor: pointer; }
+      button small { display: block; font-size: 13.5px; color: #d9cba4; }
+      button:hover { border-color: #ffd97c; }
+      button:focus-visible { outline: 3px solid #ffd97c; outline-offset: 2px; }
+      button.on { background: #ffd778; border-color: #ffd778; color: #3a2005; }
+      button.on small { color: #5b3a10; }
+      label { display: inline-flex; gap: 10px; align-items: center; cursor: pointer; }
+      input { width: 20px; height: 20px; accent-color: #ffd778; }
+      #now { min-height: 1.7em; margin: 12px 0 0; color: #d9cba4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>أصوات سلة الثمار</h1>
+      <p>كل زر يُسمعك الصوت كما في اللعبة: بجهارته، واتجاهه من الرامي إلى السلة. وكل ضغطة تعطيك تنويعاً آخر. السماعة على الأذنين أوضح للاتجاه.</p>
+      <label><input type="checkbox" id="back" /> مع صوت المكان والإيقاع، كما أثناء اللعب</label>
+      <h2>رمية كاملة</h2>
+      <p>صيحة الرامي، ثم الثمرة في الهواء، ثم وقوعها في السلة. يتناوب الرجال الثلاثة.</p>
+      <div class="row" id="throws"></div>
+      <p id="now" aria-live="polite"></p>
+      <h2>الثمرة في الهواء وحدها</h2>
+      <p>خمسة أصوات بحسب نوع الثمرة، ولكل منها ثلاثة تنويعات أو أربعة.</p>
+      <div class="row" id="airs"></div>
+      <h2>صيحات الرجال وحدها</h2>
+      <p>لكل رجل أربع صيحات للثمار الخفيفة، وأربع للثقيلة.</p>
+      <div class="row" id="men"></div>
+    </main>
+    <script type="module" src="./sounds.ts"></script>
+  </body>
+</html>

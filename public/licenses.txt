@@ -17,6 +17,9 @@ Third-party works used in this game
 Sounds, CC0:
   Versilian Community Sample Library, by Versilian Studios LLC: https://github.com/sgossner/VCSL
   BigSoundBank, by Joseph SARDIN: https://bigsoundbank.com
+  Voice Clip Pack - Male Adventurer RPG, by Brandon Song: https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg
+  Male Grunt/Yelling sounds, by HaelDB: https://opengameart.org/content/male-gruntyelling-sounds
+  15 vocal male strain/hurt/pain/jump sounds, by qubodup: https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds
 
 Fonts, SIL Open Font License 1.1 (https://openfontlicense.org), subset for this game:
   Cairo. Copyright The Cairo Project Authors (https://github.com/Gue3bara/Cairo)

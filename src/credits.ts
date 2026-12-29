@@ -37,6 +37,9 @@ export const CREDITS: { title: string; items: Credit[]; link?: string }[] = [
     items: [
       { name: 'Versilian Community Sample Library', by: 'Versilian Studios', license: 'CC0' },
       { name: 'BigSoundBank', by: 'Joseph SARDIN', license: 'CC0' },
+      { name: 'Voice Clip Pack - Male Adventurer RPG', by: 'Brandon Song', license: 'CC0' },
+      { name: 'Male Grunt/Yelling sounds', by: 'HaelDB', license: 'CC0' },
+      { name: '15 vocal male strain/hurt/pain/jump sounds', by: 'qubodup', license: 'CC0' },
     ],
   },
   {

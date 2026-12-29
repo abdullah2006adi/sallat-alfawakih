@@ -17,8 +17,10 @@ $env:Path='C:\pinokio\bin\miniforge;C:\pinokio\bin\miniforge\Library\bin;'+$env:
 | `npm test` | كل الاختبارات الآلية |
 | `npm run build` | النسختان النهائيتان في `release` |
 | `npm run shots` | لقطات من اللعب الفعلي في `Docs/shots` |
+| `node tools/audio/check-mix.mjs` | مزج الأصوات واتجاهها وعلوها في محرك اللعبة |
+| `node tools/audio/listen.mjs` | صفحة تُسمع فيها أصوات الثمار والرجال: `work/sounds.html` |
 | `node tools/bridge-check.mjs web` | الربط بالدرس في محاكاة المنصة. واستبدل `single` بـ `web` للملف الواحد |
-| `node tools/input-check.mjs web` | الفأرة ولوحة المفاتيح واللمس بأحداث حقيقية |
+| `node tools/input-check.mjs web` | الفأرة وسهمها ولوحة المفاتيح واللمس بأحداث حقيقية |
 | `node tools/rounds.mjs web 10` | جولات متتابعة مع قياس الذاكرة وانقطاع الرسم |
 | `node tools/fail-check.mjs web` | الأعطال: شبكة تنقطع أو تعلق، ومتصفح قديم، وجهاز بلا رسم |
 | `node tools/load-check.mjs web` | زمن التحميل على ثلاث سرعات |

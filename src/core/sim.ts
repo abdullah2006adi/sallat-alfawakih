@@ -28,6 +28,7 @@ export interface ThrowPlan {
   start: V3;
   arc: Arc | null;
   waits: number; // مرات تأجيلها حتى لا تحجب كلمة أخرى
+  shouted: boolean;
   state: 'planned' | 'grabbed' | 'revealed' | 'released' | 'cancelled';
 }
 
@@ -84,6 +85,7 @@ export type SimEvent =
   | { type: 'plan'; plan: ThrowPlan }
   | { type: 'grab'; plan: ThrowPlan }
   | { type: 'reveal'; plan: ThrowPlan }
+  | { type: 'shout'; plan: ThrowPlan }
   | { type: 'release'; flight: Flight }
   | { type: 'catch'; flight: Flight; correct: boolean; points: number; attemptsLeft: number }
   | { type: 'rim'; flight: Flight }
@@ -337,6 +339,7 @@ export class Sim {
       start,
       arc: null,
       waits: 0,
+      shouted: false,
       state: 'planned',
     };
   }
@@ -398,6 +401,10 @@ export class Sim {
         }
         p.state = 'revealed';
         this.events.push({ type: 'reveal', plan: p });
+      }
+      if (p.state === 'revealed' && !p.shouted && this.time >= p.releaseAt - THROW.shout) {
+        p.shouted = true;
+        this.events.push({ type: 'shout', plan: p });
       }
       if (p.state === 'revealed' && this.time >= p.releaseAt) {
         if (this.flights.filter((f) => f.state === 'flying').length >= this.cfg.maxAirborne) {

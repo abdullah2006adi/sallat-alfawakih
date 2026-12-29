@@ -7,11 +7,13 @@ import { launch, sleep } from '../cdp.mjs';
 
 const PAGE = `<!doctype html><meta charset="utf-8"><title>audio</title><link rel="icon" href="data:,"><button id="b" style="width:200px;height:100px">start</button><script type="module">
 const get = (u) => fetch(u).then((r) => r.arrayBuffer());
+const TRACKS = ['sfx', 'ambience', 'rhythm'];
 const RATE = 48000;
 const Real = window.AudioContext;
 const Limiter = window.DynamicsCompressorNode;
 const { GameAudio } = await import('/src/audio/audio.ts');
-Object.assign(window, { GameAudio, get });
+const cues = await import('/src/audio/cues.ts');
+Object.assign(window, { GameAudio, cues, get, TRACKS, RATE });
 
 /** يرسم المحرك في سياق بلا سماعة. at(ثانية، دالة) تُطلق في وقتها كما في اللعب. free: بلا محدِّد، لمعرفة ما كان سيخرج بدونه */
 window.render = async (seconds, run, free = false) => {
@@ -20,7 +22,7 @@ window.render = async (seconds, run, free = false) => {
   window.AudioContext = function () { return (c = new OfflineAudioContext(2, Math.round(seconds * RATE), RATE)); };
   if (free) window.DynamicsCompressorNode = function (ctx) { return new GainNode(ctx); };
   const a = new GameAudio();
-  await a.load(get);
+  await a.load(get, TRACKS);
   a.unlock();
   window.AudioContext = Real;
   window.DynamicsCompressorNode = Limiter;
@@ -75,13 +77,15 @@ window.round = (a, at) => {
   const from = [[-1.87, -6.6], [0.02, -6.3], [1.76, -6.5]];
   ['good', 'fade', 'good', 'bad', 'good', 'rim', 'good', 'good'].forEach((r, i) => {
     const [x, z] = from[(i * 2) % 3], t = 6.4 + i * 1.5, hit = { x: ((i * 7) % 5) * 0.3 - 0.6, y: 0.9, z: -1.5 };
-    play(t - 1.5, 'crack', { x, y: 1.9, z }); play(t - 1.3, 'pluck', { x, y: 1.9, z }); play(t - 0.12, 'effort', { x, y: 1.6, z });
-    play(t, 'whoosh', { x, y: 1.7, z });
+    const kind = ['apple', 'mango', 'banana', 'grapes', 'watermelon'][i % 5], hand = { x, y: 1.5, z: z + 0.8 };
+    play(t - 1.5, 'crack', { x, y: 1.9, z }); play(t - 1.3, 'pluck', { x, y: 1.9, z });
+    at(t - 0.09, () => cues.shout(a, (i * 2) % 3, kind, hand, i));
+    at(t, () => cues.fly(a, kind, hand, hit, 1.7, i));
     if (r === 'fade') return play(t + 1.75, 'fade', hit);
     play(t + 1.55, 'creak', { x: hit.x });
+    at(t + 1.7, () => a.hush(i));
     if (r === 'rim') return play(t + 1.7, 'rim', hit);
-    play(t + 1.7, 'land', { ...hit, amount: i / 20 });
-    play(t + 1.77, r);
+    at(t + 1.78, () => cues.land(a, kind, r === 'good', hit, i / 20));
   });
   play(19.2, 'mastery'); play(21.8, 'question');
   for (let k = 0; k < 6; k++) play(23.5 + k, 'tick');
@@ -127,7 +131,7 @@ try {
   const run = async (name, code) => (out[name] = await page.eval(`(async () => { ${code} })()`));
 
   await run('مستوى الصوت الهادئ', `
-    const quiet = (a) => a.play('whoosh', { x: 0, y: 1.12, z: -1.2, rate: 1 });
+    const quiet = (a) => a.play('air-swift', { x: 0, y: 1.12, z: -1.2, rate: 1 });
     const limited = await render(2, quiet), free = await render(2, quiet, true);
     return { 'أثر المحدِّد dB': db(peak(limited)) - db(peak(free)), 'ذروة': db(peak(limited)) };`);
   for (const n of ['good', 'land', 'end']) await run(`${n} وحده`, `const one = (a) => a.play('${n}', { delay: 0.3 }), x = await render(3, one), f = await render(3, one, true); return { 'بلا محدِّد dBFS': db(peak(f)), 'بعده dBFS': db(peak(x)) };`);
@@ -138,7 +142,7 @@ try {
     window.mix = wav(x);
     return { 'بلا محدِّد dBFS': db(peak(f)), 'بعده dBFS': db(peak(x)), 'عينات فوق 1': x.flatMap((d) => [...d].filter((v) => Math.abs(v) >= 1)).length };`);
   await run('كل الأصوات معاً', `
-    const names = ['pluck', 'crack', 'effort', 'whoosh', 'creak', 'land', 'rim', 'good', 'bad', 'fade', 'question', 'questionEnd', 'mastery', 'count', 'go', 'end'];
+    const names = ['pluck', 'crack', 'voice-0', 'air-deep', 'creak', 'land', 'rim', 'good', 'bad', 'fade', 'question', 'questionEnd', 'mastery', 'count', 'go', 'end'];
     const x = await render(3, (a) => { a.startAmbience(); a.setRhythm(true); for (const n of names) a.play(n, { delay: 0.5 }); });
     return { 'بعده dBFS': db(peak(x)) };`);
   await run('جولة نموذجية', `const x = await render(34, round); window.game = wav(x); return { 'ذروة dBFS': db(peak(x)) };`);
@@ -159,6 +163,33 @@ try {
     return { 'الفتى': await side(-1.87), 'الفلاح': await side(0), 'الشيخ': await side(1.76), 'الوسط والكاميرا ملتفتة يميناً': await side(0, 0.4) };`);
   const d = out['الاتجاه: يمين ناقص يسار dB'];
   need(d['الفتى'] < -2 && d['الشيخ'] > 2 && Math.abs(d['الفلاح']) < 0.5 && d['الوسط والكاميرا ملتفتة يميناً'] < -1, 'الاتجاه');
+  await run('الثمرة في الهواء', `
+    const start = { x: -1.87, y: 1.7, z: -6.6 }, to = { x: 0.8, y: 0.9, z: -1.57 };
+    const lean = (r, a, b) => db(rms(r[1], a, b)) - db(rms(r[0], a, b));
+    const whole = await render(2, (a) => a.play('air-swift', { ...start, to, travel: 1.7, tag: 1 }));
+    const cut = await render(2, (a, at) => { a.play('air-swift', { ...start, to, travel: 1.7, tag: 1 }); a.play('air-deep', { ...start, to, travel: 1.7, tag: 2 }); at(1.4, () => a.hush(1)); });
+    const none = await render(2, (a, at) => { a.play('air-swift', { ...start, to, travel: 1.7, tag: 1 }); at(1.4, () => a.hush()); });
+    const mid = await render(2, (a) => a.play('air-swift', { ...start, to, travel: 0.5, from: 1.2, tag: 1 }));
+    return { 'اتجاهها عند الرمي dB': lean(whole, 0.05, 0.2), 'وعند السلة': lean(whole, 1.45, 1.65), 'علوّها من أولها إلى آخرها': db(rms(whole[0], 1.4, 1.65)) - db(rms(whole[0], 0.3, 0.6)), 'بعد إسكاتها وحدها': db(rms(cut[0], 1.62, 1.68)) - db(rms(whole[0], 1.45, 1.55)), 'وبعد إسكات الكل': db(rms(none[0], 1.62, 1.68)), 'من وسطها: مدتها': mid[0].findLastIndex((v) => Math.abs(v) > 1e-3) / RATE };`);
+  const f = out['الثمرة في الهواء'];
+  need(f['اتجاهها عند الرمي dB'] < -2 && f['وعند السلة'] > 2, 'الصوت لا يسير مع الثمرة');
+  need(f['علوّها من أولها إلى آخرها'] > 6, 'الصوت لا يعلو مع الاقتراب');
+  need(f['بعد إسكاتها وحدها'] > -25 && f['وبعد إسكات الكل'] < -60, 'إسكات الثمرة');
+  need(Math.abs(f['من وسطها: مدتها'] - 0.55) < 0.08, 'العودة إلى وسط الصوت');
+  await run('فوق الأجواء والإيقاع dB', `
+    // النطاق الذي يُميَّز به الكلام والهواء، وأعلى خُمس ثانية من الصوت مقابل أعلى خُمس ثانية من الخلفية
+    const band = async (x) => { const c = new OfflineAudioContext(1, x[0].length, RATE), b = c.createBuffer(2, x[0].length, RATE); x.forEach((d, i) => b.copyToChannel(d, i));
+      const s = new AudioBufferSourceNode(c, { buffer: b }); s.connect(new BiquadFilterNode(c, { type: 'highpass', frequency: 350 })).connect(c.destination); s.start(); return (await c.startRendering()).getChannelData(0); };
+    const top = (d) => { let m = 0; for (let t = 0.4; t < d.length / RATE - 0.25; t += 0.05) m = Math.max(m, rms(d, t, t + 0.2)); return db(m); };
+    const back = top(await band(await render(12, (a) => { a.startAmbience(); a.setRhythm(true); })));
+    const over = async (f) => top(await band(await render(2.6, (a, at) => at(0.45, () => f(a))))) - back;
+    const man = [[-1.87, -5.84], [0.02, -5.5], [1.76, -5.7]], r = {};
+    for (const [i, w] of ['الفتى', 'الفلاح', 'الشيخ'].entries()) for (const [k, how] of [['apple', ' بتفاحة'], ['watermelon', ' ببطيخة']]) r[w + how] = await over((a) => cues.shout(a, i, k, { x: man[i][0], y: 1.5, z: man[i][1] }, 1));
+    for (const [k, how] of [['apple', 'هواء التفاحة'], ['mango', 'والمانجو'], ['banana', 'والموز'], ['grapes', 'والعنب'], ['watermelon', 'والبطيخة']]) r[how] = await over((a) => cues.fly(a, k, { x: 0, y: 1.5, z: -5.8 }, { x: 0.2, y: 0.9, z: -1.57 }, 1.7, 1));
+    r['وقوع تفاحة'] = await over((a) => a.play('land', { x: 0.2, y: 0.9, z: -1.5 })); r['نقرة الصواب'] = await over((a) => a.play('good'));
+    return r;`);
+  // الأجواء والإيقاع هنا بأعلى مستواهما، وإعدادات اللعبة تخفضهما عن المؤثرات من 4 إلى 7 ديسيبل أخرى
+  for (const [k, v] of Object.entries(out['فوق الأجواء والإيقاع dB'])) need(v > 0, `${k}: لا يُسمع بوضوح فوق الخلفية`);
   await run('البعد dB', `
     const at = async (z) => { const r = await render(1, (a) => { a.play('pluck', { x: 0, y: 1.12, z }); }); return db(rms(r[0], 0, 0.5)); };
     const near = await at(-1.2);
@@ -169,7 +200,7 @@ try {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const a = new GameAudio();
     a.play('good');
-    await a.load(get);
+    await a.load(get, TRACKS);
     a.play('good');
     const before = a.voices.length;
     a.unlock(); a.unlock();
@@ -188,7 +219,7 @@ try {
     document.dispatchEvent(new Event('visibilitychange')); await wait(200); s.push(a.ctx.state);
     await a.ctx.suspend(); await wait(300); s.push(a.ctx.state);
     let most = 0;
-    for (let k = 0; k < 120; k++) { a.play(['land', 'good', 'whoosh', 'pluck', 'rim'][k % 5], { delay: k * 0.05, x: 1, amount: k / 120 }); most = Math.max(most, a.voices.length); }
+    for (let k = 0; k < 120; k++) { a.play(['land', 'good', 'air-swift', 'pluck', 'rim'][k % 5], { delay: k * 0.05, x: 1, amount: k / 120 }); most = Math.max(most, a.voices.length); }
     a.play('land', { x: NaN }); a.play('لا وجود له');
     a.setVolumes({ sfx: 0.5, ambience: 0, rhythm: 1 }); a.setListener(0.05); a.setRhythm(false); await wait(1500);
     const loops = Object.keys(a.loops).join();
@@ -202,7 +233,7 @@ try {
   const p = await strict.newPage();
   await p.goto(url);
   await p.until('window.ready');
-  await p.eval(`(async () => { window.a = new GameAudio(); a.startAmbience(); await a.load(get); a.play('good'); document.getElementById('b').onclick = () => { a.unlock(); a.play('click'); }; })()`);
+  await p.eval(`(async () => { window.a = new GameAudio(); a.startAmbience(); await a.load(get, TRACKS); a.play('good'); document.getElementById('b').onclick = () => { a.unlock(); a.play('click'); }; })()`);
   const wait = p.logs.length;
   await p.click(100, 50);
   await sleep(600);

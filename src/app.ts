@@ -1,9 +1,10 @@
 // تسلسل اللعبة: تحميل، ثم بداية، ثم شرح، ثم جولة، ثم نتيجة. وفيها الحلقة الرئيسة والإيقاف والجودة التلقائية.
 import { BASKET, BRIDGE, STEP, type Level } from './config';
 import { GameAudio } from './audio/audio';
+import * as cues from './audio/cues';
 import { Bridge } from './bridge/bridge';
 import { FRUITS, type FruitKind } from './core/fruits';
-import { clamp, lerp } from './core/math';
+import { clamp } from './core/math';
 import type { LessonSet } from './core/questions';
 import { Sim, type SimEvent } from './core/sim';
 import { View } from './core/view';
@@ -65,6 +66,7 @@ export class App {
   private resumeAt = 0;
   private resumeShown = 0;
   private wasHeld = false;
+  private wasStill = false; // متوقفة في الإطار السابق
   private rotate = false;
   private guide = { step: 0, at: 0, from: 0, moved: 0, held: 0, done: 0 };
   private readonly governor = new Governor((q) => this.stage.setQuality(q));
@@ -327,11 +329,14 @@ export class App {
         audio.play('pluck', world.men[e.plan.thrower].held);
         if (sim.stock[e.plan.thrower][e.plan.slot].source === 'tree') audio.play('crack', { ...pos(world.men[e.plan.thrower].held), delay: 0.03 });
         break;
+      case 'shout':
+        cues.shout(audio, e.plan.thrower, e.plan.kind, e.plan.start, e.plan.id);
+        break;
       case 'release':
-        audio.play('effort', { ...pos(e.flight.arc.start), rate: [1.06, 1, 0.93][e.flight.plan.thrower] });
-        audio.play('whoosh', { ...pos(e.flight.arc.start), rate: 1.7 / e.flight.arc.T });
+        cues.fly(audio, e.flight.plan.kind, e.flight.arc.start, e.flight.arc.target, e.flight.arc.T, e.flight.plan.id);
         break;
       case 'catch': {
+        audio.hush(e.flight.plan.id);
         const at = this.stage.toScreen({ x: sim.basket.pos.x, y: sim.basket.pos.y + 0.12, z: sim.basket.pos.z });
         hud.setTries(e.attemptsLeft, sim.current.attempts);
         if (e.correct) {
@@ -341,6 +346,7 @@ export class App {
         break;
       }
       case 'rim':
+        audio.hush(e.flight.plan.id);
         audio.play('rim', pos(e.flight.pos));
         break;
       case 'miss':
@@ -360,13 +366,11 @@ export class App {
     }
   }
 
-  /** وقعت الثمرة في السلة: صوت وقعها بقدر ثقلها، ثم نقرة الصواب أو الخطأ. */
+  /** وقعت الثمرة في السلة: صوتها، واهتزاز الجوال بقدر ثقلها. */
   private landed(kind: FruitKind, correct: boolean) {
-    const { audio, world } = this;
-    const h = FRUITS[kind].weight;
-    audio.play('land', { ...pos(world.basket.pos), amount: world.basket.pile.items.length / BASKET.pileMax, rate: lerp(1.1, 0.86, h), gain: lerp(0.85, 1.15, h) });
-    audio.play(correct ? 'good' : 'bad', { delay: 0.06 });
-    if (this.settings.vibrate) navigator.vibrate?.(correct ? Math.round(12 + 16 * h) : [24, 40, 24]);
+    const { pos, pile } = this.world.basket;
+    cues.land(this.audio, kind, correct, pos, pile.items.length / BASKET.pileMax);
+    if (this.settings.vibrate) navigator.vibrate?.(correct ? Math.round(12 + 16 * FRUITS[kind].weight) : [24, 40, 24]);
   }
 
   private finish(sim: Sim) {
@@ -403,6 +407,11 @@ export class App {
       }
     }
     const still = this.paused || this.rotate;
+    if (still !== this.wasStill) {
+      this.wasStill = still;
+      if (still) this.audio.hush();
+      else if (sim && this.mode === 'round') for (const f of sim.flights) if (f.state === 'flying') cues.fly(this.audio, f.plan.kind, f.pos, f.arc.target, f.arc.T, f.plan.id, sim.time - f.t0);
+    }
     const aimed = !still && input.target(this.aim);
     const held = !still && input.held && (this.mode === 'round' || this.mode === 'guide');
     if (held && !this.wasHeld) this.audio.play('creak', pos(world.basket.pos));

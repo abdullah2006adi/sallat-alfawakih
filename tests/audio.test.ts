@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import index from '../src/assets/audio/sfx.json';
 import { GameAudio } from '../src/audio/audio';
 import { loopOf, markerAt, pick, seal, stepOf } from '../src/audio/sprite';
+import { THROWERS } from '../src/config';
+import { FRUITS, KINDS } from '../src/core/fruits';
 
 const DIR = 'src/assets/audio/';
 const ONCE = ['go', 'end']; // لا يتكرران في الجولة
@@ -33,9 +35,16 @@ describe('ملفات الصوت', () => {
     }
   });
 
-  it('مجموع الملفات لا يتجاوز 900 كيلوبايت', () => {
+  it('لكل ثمرة صوتها في الهواء، والأنواع الخمسة كلها مستعملة، ولكل رامٍ صيحته بشدتين', () => {
+    const used = new Set(KINDS.map((k) => `air-${FRUITS[k].air}`));
+    expect([...used].sort()).toEqual(Object.keys(index.sounds).filter((n) => n.startsWith('air-')).sort());
+    expect(used.size).toBe(5);
+    for (const i of THROWERS.keys()) expect(index.sounds[`voice-${i}` as 'voice-0'].steps).toBe(2);
+  });
+
+  it('مجموع الملفات لا يتجاوز 1150 كيلوبايت', () => {
     const kb = ['sfx.mp3', 'ambience.mp3', 'rhythm.mp3', 'sfx.json'].reduce((sum, f) => sum + statSync(DIR + f).size / 1024, 0);
-    expect(kb, 'إن كان ملف الإيقاع بديلاً فخفف ضغطه').toBeLessThanOrEqual(900);
+    expect(kb, 'إن كان ملف الإيقاع بديلاً فخفف ضغطه').toBeLessThanOrEqual(1150);
   });
 });
 

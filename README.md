@@ -70,6 +70,16 @@ node tools/serve.mjs
 
 الإيقاع الحالي طبول ودفوف وحدها، بلا أي آلة وترية أو هوائية. ولإعادته: `python tools/audio/make.py rhythm`. وللطالب زر يطفئه في الإعدادات.
 
+## سماع الأصوات
+
+لتسمع أصوات الثمار والرجال بضغطة، نفّذ هذا الأمر ثم افتح `work/sounds.html` بالنقر المزدوج:
+
+```
+node tools/audio/listen.mjs
+```
+
+المؤثرات تُصنع من تسجيلاتها في `Assets/Source/audio` بالأمر `python tools/audio/make.py sfx`، وتُقاس بالأمر `python tools/audio/check.py`.
+
 ## إعادة البناء
 
 يلزم [Node.js](https://nodejs.org) 22 أو أحدث. وإن قال Windows إنه لا يعرف الأمر `node` فالسبب أنه ليس في مسار النظام، كما في الجهاز الذي بُنيت عليه اللعبة، وعلاجه سطر واحد في [`Docs/ENVIRONMENT.md`](Docs/ENVIRONMENT.md).
@@ -86,8 +96,9 @@ npm run build
 | `npm test` | كل الاختبارات الآلية |
 | `npm run build` | النسختان في `release` |
 | `npm run shots` | لقطات من اللعب الفعلي |
+| `node tools/audio/check-mix.mjs` | مزج الأصوات واتجاهها وعلوها في محرك اللعبة |
 | `node tools/bridge-check.mjs web` | الربط بالدرس في محاكاة المنصة |
-| `node tools/input-check.mjs web` | الفأرة ولوحة المفاتيح واللمس |
+| `node tools/input-check.mjs web` | الفأرة وسهمها ولوحة المفاتيح واللمس |
 | `node tools/rounds.mjs web` | عشر جولات متتابعة مع قياس الذاكرة |
 | `node tools/rounds.mjs file 2` | جولتان على الملف الواحد مفتوحاً من القرص مباشرة |
 | `node tools/fail-check.mjs web` | ما يراه الطالب حين تنقطع الشبكة أو تعلق، أو على متصفح قديم، أو جهاز بلا رسم |
