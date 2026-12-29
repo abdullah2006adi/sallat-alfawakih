@@ -75,8 +75,11 @@ export class World {
     this.labels = new Labels(stage.renderer);
     this.kit = new FruitKit(assets.fruits.gltf, assets.fruits.shapes, this.labels, Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()));
     this.men = assets.men.map((m, i) => new Man(i, m.model, m.data));
+    for (const m of assets.men) stage.lightFigure(m.model, 0.95);
     this.stock = new Stock(this.kit);
+    this.stock.decorate();
     this.basket = new BasketView(assets.basket.gltf, assets.basket.data, this.kit);
+    stage.lightFigure(this.basket.model, 0.8);
     this.restBasket = new Basket(stage.view);
     scene.add(this.backdrop.group, this.blobs.mesh, this.stock.group, this.basket.group, this.fx.mesh, ...this.men.map((m) => m.group));
   }
@@ -127,7 +130,7 @@ export class World {
     this.basket.reset();
     this.fx.clear();
     this.stock.setView(sim.view);
-    this.stock.fill(sim.stock);
+    this.stock.fill(sim.stock, this.time);
     this.words(sim, 0);
   }
 

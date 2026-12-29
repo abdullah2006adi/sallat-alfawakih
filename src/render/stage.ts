@@ -29,6 +29,8 @@ export class Stage {
   private w = 1;
   private h = 1;
   private env: THREE.Texture | null = null;
+  private manEnv: THREE.Texture | null = null;
+  private readonly figures: THREE.MeshStandardMaterial[] = [];
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -50,6 +52,20 @@ export class Stage {
     this.env = makeEnvironment(this.renderer);
     this.scene.environment = this.env;
     this.scene.environmentIntensity = 0.95;
+    this.manEnv?.dispose();
+    this.manEnv = makeEnvironment(this.renderer, 1.5);
+    for (const m of this.figures) m.envMap = this.manEnv;
+  }
+
+  /** يضيء الرجال والسلة واليدين بوهج أمامي دافئ. */
+  lightFigure(model: THREE.Object3D, intensity: number) {
+    model.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (!m || this.figures.includes(m)) return;
+      m.envMap = this.manEnv;
+      m.envMapIntensity = intensity;
+      this.figures.push(m);
+    });
   }
 
   setQuality(level: number) {

@@ -1,5 +1,6 @@
 // إضاءة العناصر الحية: شمس منخفضة من يسار الخلف وسماء مطابقة للخلفية، وأرض شفافة تستقبل الظلال.
 import * as THREE from 'three';
+import { THROWERS } from '../config';
 import { rad } from '../core/math';
 
 const el = rad(19);
@@ -14,8 +15,11 @@ const step = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** لون السماء والأرض في اتجاه معيّن، بقيم خطية. */
-function radiance(x: number, y: number, z: number): number[] {
+/** وهج الأفق الأيسر والعشب المضيء على وجوه الرجال: الشمس خلفهم، فهذا ما يضيء ملامحهم في الصورة. */
+const KEY = new THREE.Vector3(-0.66, 0.3, 0.69).normalize();
+
+/** لون السماء والأرض في اتجاه معيّن، بقيم خطية. key مقدار الوهج الأمامي. */
+function radiance(x: number, y: number, z: number, key: number): number[] {
   const s = x * SUN.x + y * SUN.y + z * SUN.z;
   const warm = step(-0.35, 0.95, s);
   let c = mix([0.36, 0.52, 0.78], [1.02, 0.8, 0.52], warm); // الأفق
@@ -25,10 +29,12 @@ function radiance(x: number, y: number, z: number): number[] {
   const ground = mix([0.13, 0.14, 0.05], [0.27, 0.23, 0.09], step(-0.6, 0.8, s));
   c = mix(c, ground, step(0.03, -0.06, y));
   const glow = Math.pow(Math.max(0, s), 40) * 5 + Math.pow(Math.max(0, s), 6) * 0.9;
-  return y > -0.05 ? [c[0] + glow, c[1] + glow * 0.8, c[2] + glow * 0.5] : c;
+  if (y > -0.05) c = [c[0] + glow, c[1] + glow * 0.8, c[2] + glow * 0.5];
+  const k = key * Math.pow(Math.max(0, x * KEY.x + y * KEY.y + z * KEY.z), 3.2);
+  return [c[0] + k, c[1] + k * 0.8, c[2] + k * 0.56];
 }
 
-export function makeEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+export function makeEnvironment(renderer: THREE.WebGLRenderer, key = 0): THREE.Texture {
   const w = 128;
   const h = 64;
   const data = new Float32Array(w * h * 4);
@@ -36,7 +42,7 @@ export function makeEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
     const lat = ((j + 0.5) / h - 0.5) * Math.PI;
     for (let i = 0; i < w; i++) {
       const lon = ((i + 0.5) / w - 0.5) * 2 * Math.PI;
-      const c = radiance(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
+      const c = radiance(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon), key);
       data.set([c[0], c[1], c[2], 1], (j * w + i) * 4);
     }
   }
@@ -50,6 +56,42 @@ export function makeEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   eq.dispose();
   return env;
 }
+
+/** ظل على عشب: يلين ويخف كلما ابتعد عن القدمين، وتتكسر حافته بين الأعشاب، ويذوب عند أطراف الرقعة. */
+const GRASS_SHADOW = /* glsl */ `
+uniform vec2 uFeet[3];
+uniform vec2 uAway;
+uniform vec2 uSpan;
+float blade(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(rand(i), rand(i + vec2(1, 0)), f.x), mix(rand(i + vec2(0, 1)), rand(i + vec2(1, 1)), f.x), f.y) - 0.5;
+}
+float grassShadow() {
+  float mask = 1.0;
+#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+  float far = 5.0;
+  for (int i = 0; i < 3; i++) {
+    vec2 r = vSpot - uFeet[i];
+    float along = dot(r, uAway);
+    if (abs(r.x * uAway.y - r.y * uAway.x) < 0.62 && along > -0.35) far = min(far, max(along, 0.0));
+  }
+  if (far > 4.99) far = 0.8;
+  vec3 c = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w;
+  c.z += directionalLightShadows[0].shadowBias;
+  float rough = 0.02 + 0.03 * smoothstep(0.0, 2.0, far);
+  c.xy += vec2(blade(vSpot * vec2(46.0, 17.0)), blade(vSpot * vec2(38.0, 21.0) + 7.0)) * rough * 2.0 / uSpan;
+  vec2 wide = mix(0.012, 0.13, smoothstep(0.1, 3.6, far)) / uSpan;
+  float turn = interleavedGradientNoise(gl_FragCoord.xy) * PI2;
+  float lit = 0.0;
+  for (int i = 0; i < 8; i++) lit += texture(directionalShadowMap[0], vec3(c.xy + vogelDiskSample(i, 8, turn) * wide, c.z));
+  float weight = mix(1.0, 0.34, smoothstep(0.2, 3.8, far));
+  weight *= 1.0 - smoothstep(3.0, 4.6, abs(vSpot.x - 1.0));
+  weight *= 1.0 - smoothstep(1.2, 2.2, abs(vSpot.y + 5.6));
+  mask = 1.0 - (1.0 - lit / 8.0) * weight;
+#endif
+  return mask;
+}`;
 
 export class SunLight {
   readonly light = new THREE.DirectionalLight(0xffd9a0, 3.4);
@@ -73,13 +115,16 @@ export class SunLight {
     l.shadow.radius = 3.2;
     scene.add(l, l.target);
 
-    // الظل يذوب عند أطراف الرقعة فلا يظهر لها حد
-    const mat = new THREE.ShadowMaterial({ color: 0x151a06, opacity: 0.62, depthWrite: false });
+    const mat = new THREE.ShadowMaterial({ color: 0x161b07, opacity: 0.6, depthWrite: false });
     mat.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position.xy;');
+      s.uniforms.uFeet = { value: THROWERS.map((t) => new THREE.Vector2(t.x, t.z)) };
+      s.uniforms.uAway = { value: new THREE.Vector2(-SUN.x, -SUN.z).normalize() };
+      s.uniforms.uSpan = { value: new THREE.Vector2(cam.right - cam.left, cam.top - cam.bottom) };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.0)).xz;');
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vSpot;')
-        .replace('#include <tonemapping_fragment>', 'gl_FragColor.a *= (1.0 - smoothstep(0.72, 1.0, abs(vSpot.x) / 5.0)) * (1.0 - smoothstep(0.55, 1.0, abs(vSpot.y) / 2.3));\n#include <tonemapping_fragment>');
+        .replace('#include <shadowmask_pars_fragment>', GRASS_SHADOW)
+        .replace('getShadowMask()', 'grassShadow()');
     };
     this.ground = new THREE.Mesh(new THREE.PlaneGeometry(10, 4.6), mat);
     this.ground.rotation.x = -Math.PI / 2;

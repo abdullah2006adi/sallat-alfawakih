@@ -114,7 +114,8 @@ sway += far_trees * 0.16
 sway += grass * (0.1 + 0.9 * ramp(ny, 0.5, 1.0) ** 0.8) * 0.8
 # الجذع والأرض العارية ثابتان
 sway *= 1 - 0.97 * trunk * (1 - ramp(exg, 0.05, 0.12))
-sway = cv2.GaussianBlur(np.clip(sway, 0, 1).astype(np.float32), (0, 0), W * 0.0022)
+# تنعيم واسع: الثمرة المرسومة والورق حولها يتحركان معاً، فلا تتموج أشكالها
+sway = cv2.GaussianBlur(np.clip(sway, 0, 1).astype(np.float32), (0, 0), W * 0.0055)
 
 # ---------- ما يمر أمام الرجال ----------
 rng = np.random.default_rng(7)

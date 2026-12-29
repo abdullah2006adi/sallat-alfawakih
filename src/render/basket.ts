@@ -4,9 +4,8 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { BASKET, CAMERA } from '../config';
 import { FRUITS, type FruitKind } from '../core/fruits';
 import { clamp, lerp, rad, smooth, type V3 } from '../core/math';
-import { bowl, shadeInBowl } from './bowl';
+import { bowl, BOWL_SUN, shadeInBowl } from './bowl';
 import type { FruitKit, LiveFruit } from './fruit';
-import { SUN } from './light';
 
 export interface BasketData {
   restTiltDeg: number;
@@ -186,7 +185,7 @@ export class BasketView {
   readonly pile: Pile;
   readonly pos = new THREE.Vector3();
   readonly vel = new THREE.Vector3();
-  private readonly model: THREE.Object3D;
+  readonly model: THREE.Object3D;
   private readonly arms: { bone: THREE.Object3D; rest: THREE.Quaternion; dir: THREE.Vector3; wrist: THREE.Vector3; side: number }[] = [];
   private readonly acc = new THREE.Vector3();
   private readonly tilt = new THREE.Vector2();
@@ -239,9 +238,12 @@ export class BasketView {
     m.geometry.setAttribute('aInner', new THREE.BufferAttribute(flag, 1));
     const mat = m.material as THREE.MeshStandardMaterial;
     mat.onBeforeCompile = (s) => {
-      shadeInBowl(s, 'vInner');
+      shadeInBowl(s, 'vInner', 0.52);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aInner;\nvarying float vInner;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInner = aInner;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vInner;');
+      // يقرّب بين درجات العيدان، فلا يبقى عود أبيض بجانب عود داكن
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vInner;')
+        .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= pow(0.2 / max(0.02, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.32);');
     };
     mat.customProgramCacheKey = () => 'wicker';
     mat.needsUpdate = true;
@@ -303,7 +305,7 @@ export class BasketView {
     g.updateMatrixWorld(true);
 
     bowl.uBowlInv.value.copy(g.matrixWorld).invert();
-    bowl.uBowlSun.value.copy(SUN).transformDirection(bowl.uBowlInv.value);
+    bowl.uBowlSun.value.copy(BOWL_SUN).transformDirection(bowl.uBowlInv.value);
 
     // الساعدان يتجهان إلى مرفقين خارج الصورة، فلا تنفصل اليد عن جسم اللاعب
     for (const arm of this.arms) {

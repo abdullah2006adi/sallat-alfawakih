@@ -178,7 +178,7 @@ export class Rig {
     const { pos, rot } = this;
     const local = v1.copy(p.look).sub(v2.copy(pos.neck).addScaledVector(Y, 0.12)).applyQuaternion(q1.copy(rot.chest).invert());
     const yaw = clamp(Math.atan2(local.x, Math.max(0.05, local.z)), -1.05, 1.05);
-    const pitch = clamp(-Math.atan2(local.y, Math.hypot(local.x, local.z)), -0.75, 0.75) + p.nod;
+    const pitch = clamp(-Math.atan2(local.y, Math.hypot(local.x, local.z)), -0.46, 0.62) + p.nod;
     turn({ x: pitch * 0.4, y: yaw * 0.42, z: p.tilt * 0.4 }, q2);
     rot.neck.copy(rot.chest).multiply(q2);
     this.fk('head');

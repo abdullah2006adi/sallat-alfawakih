@@ -72,6 +72,13 @@ void main() {
     if (a < 0.004) discard;
   }
   vec3 c = texture2D(map, p).rgb;
+  if (frontDepth > 0.0) {
+    // حافة الورقة في الصورة ممزوجة بلون السماء. يُنزع منها، وإلا ظهرت هالة فاتحة فوق الثمار والأيدي
+    float solid = clamp((0.70 - c.b) / 0.52, 0.0, 1.0);
+    a *= smoothstep(0.12, 0.85, solid);
+    if (a < 0.01) discard;
+    c = clamp((c - (1.0 - solid) * vec3(0.96, 0.9, 0.72)) / max(solid, 0.3), 0.0, 1.0);
+  }
   vec2 d = vFrame - vec2(0.5, 0.46);
   c *= 1.0 - vignette * smoothstep(0.28, 0.78, length(d * vec2(1.0, 0.92)));
   gl_FragColor = vec4(c, a);

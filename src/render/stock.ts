@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FRUIT, THROWERS } from '../config';
 import { FRUITS, type FruitKind } from '../core/fruits';
-import { lerp, rad, smooth } from '../core/math';
+import { clamp, lerp, rad, smooth } from '../core/math';
 import type { StockSlot } from '../core/sim';
 import type { View } from '../core/view';
 import { TAN_H_REF } from '../core/view';
@@ -25,67 +25,80 @@ interface Slot {
   pos: THREE.Vector3;
 }
 
-/** ورقة منحنية بخامة مرسومة، تتكرر حول كل عنق. */
+/** طول الغصين الظاهر فوق كل ثمرة معلقة حتى يبلغ غصناً مرسوماً في الخلفية. */
+const TWIG = [[0.24, 0.1, 0.12], [0.27, 0.3], [0.18]];
+
+/** ألوان أوراق الشجرة قرب كل رجل، مقيسة من الصورة: من المظلل إلى الذي تنفذ منه الشمس. */
+const LEAF = [
+  ['#4d5a1e', '#adb15c'],
+  ['#3f4b1c', '#858c42'],
+  ['#364219', '#6a7336'],
+];
+
+/** نقش الورقة: نصف أفتح من نصف، وعرق أوسط، وعروق رفيعة. لونها يأتي من رؤوسها. */
 function leafTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 256;
+  c.width = 64;
+  c.height = 128;
   const x = c.getContext('2d')!;
-  const shape = new Path2D('M64 6 C 112 60 122 150 66 250 C 6 160 14 62 64 6 Z');
-  const g = x.createLinearGradient(10, 0, 118, 0);
-  g.addColorStop(0, '#3f5a1c');
-  g.addColorStop(0.48, '#5d7a2a');
-  g.addColorStop(0.52, '#4d6a22');
-  g.addColorStop(1, '#76923a');
+  const g = x.createLinearGradient(0, 0, 64, 0);
+  g.addColorStop(0, '#b9b9a6');
+  g.addColorStop(0.49, '#d9d9c8');
+  g.addColorStop(0.51, '#e6e6d6');
+  g.addColorStop(1, '#ffffff');
   x.fillStyle = g;
-  x.fill(shape);
-  x.clip(shape);
-  x.strokeStyle = 'rgba(196,208,128,0.75)';
-  x.lineWidth = 3;
-  x.beginPath();
-  x.moveTo(64, 6);
-  x.quadraticCurveTo(70, 130, 66, 250);
-  x.stroke();
-  x.lineWidth = 1.4;
-  x.strokeStyle = 'rgba(190,204,120,0.4)';
-  for (let i = 1; i < 9; i++) {
-    const y = 14 + i * 25;
+  x.fillRect(0, 0, 64, 128);
+  x.strokeStyle = 'rgba(70,72,30,0.14)';
+  x.lineWidth = 1.5;
+  for (let y = 4; y < 128; y += 14) {
     x.beginPath();
-    x.moveTo(66, y + 14);
-    x.quadraticCurveTo(96, y - 2, 118, y - 20);
-    x.moveTo(66, y + 14);
-    x.quadraticCurveTo(38, y - 2, 12, y - 20);
+    x.moveTo(0, y - 12);
+    x.quadraticCurveTo(22, y - 4, 32, y + 6);
+    x.quadraticCurveTo(42, y - 4, 64, y - 12);
     x.stroke();
   }
+  x.strokeStyle = '#fffff0';
+  x.lineWidth = 2.6;
+  x.beginPath();
+  x.moveTo(32, 0);
+  x.lineTo(32, 128);
+  x.stroke();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
 }
 
+/** ورقة مقصوصة بشكلها لا بشفافية، فحافتها نظيفة: ضيقة عند العنق، واسعة عند ثلثها، ومدببة الطرف. */
+function leafShape(): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(1, 0.105, 2, 7);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i) + 0.0525;
+    const half = 0.0265 * Math.sin(Math.PI * Math.pow(y / 0.105, 0.78)) ** 0.85;
+    const x = p.getX(i) * 2 * half;
+    p.setXYZ(i, x, y, -(y ** 2) * 3.6 - Math.abs(x) * 0.35);
+  }
+  return g;
+}
+
 export class Stock {
   readonly group = new THREE.Group();
   readonly slots: Slot[] = [];
-  private readonly leafGeo: THREE.BufferGeometry;
-  private readonly leafMat: THREE.MeshStandardMaterial;
-  private readonly twigMat = new THREE.MeshStandardMaterial({ color: '#5a4228', roughness: 0.95 });
+  private readonly leafGeo = leafShape();
+  /** بلا إضاءة كالأوراق المرسومة حولها، فلا تسودّ والشمس خلفها. */
+  private readonly leafMat = new THREE.MeshBasicMaterial({ map: leafTexture(), side: THREE.DoubleSide, vertexColors: true, toneMapped: false });
+  private readonly twigMat = new THREE.MeshStandardMaterial({ color: '#4a3520', roughness: 0.95 });
   private touch = false;
 
   constructor(private readonly kit: FruitKit) {
-    const g = new THREE.PlaneGeometry(0.036, 0.078, 2, 4);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setZ(i, -((p.getY(i) + 0.039) ** 2) * 4.5 - Math.abs(p.getX(i)) * 0.35);
-    g.translate(0, 0.039, 0);
-    g.computeVertexNormals();
-    this.leafGeo = g;
-    this.leafMat = new THREE.MeshStandardMaterial({ map: leafTexture(), side: THREE.DoubleSide, alphaTest: 0.5, alphaToCoverage: true, roughness: 0.62, color: '#dfe6c4' });
     THROWERS.forEach((c, thrower) =>
       c.slots.forEach((s, k) => {
         const mesh = kit.plain('apple');
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.visible = false;
         const pos = new THREE.Vector3(c.x + s.x, s.y, c.z + s.z);
-        const twig = s.source === 'tree' ? this.makeTwig(thrower * 7 + k) : null;
+        const twig = s.source === 'tree' ? this.makeTwig(thrower * 7 + k, TWIG[thrower][k], LEAF[thrower]) : null;
         if (twig) this.group.add(twig);
         this.group.add(mesh);
         this.slots.push({ thrower, cfg: { ...s, kind: 'apple' }, mesh, twig, kind: 'apple', r: 0.05, grownAt: -9, taken: true, shake: 0, phase: thrower * 1.7 + k * 2.3, pos });
@@ -93,24 +106,55 @@ export class Stock {
     );
   }
 
-  /** عنق رفيع صاعد إلى الأغصان، وعليه أوراق قليلة. أصله أعلى الثمرة. */
-  private makeTwig(seed: number): THREE.Object3D {
+  /** غصين يتدلى من الشجرة بأوراقه، وتتعلق به الثمرة. أصله أعلاها. */
+  private makeTwig(seed: number, long: number, [dark, light]: string[]): THREE.Object3D {
     const g = new THREE.Group();
     const r = (i: number) => {
       const x = Math.sin(seed * 12.9 + i * 78.2) * 43758.5;
       return x - Math.floor(x);
     };
-    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.012, 0), new THREE.Vector3(0.008, 0.05, -0.004), new THREE.Vector3(0.03 - 0.06 * r(1), 0.15, -0.03), new THREE.Vector3(0.1 - 0.2 * r(2), 0.34, -0.07)]);
-    const stem = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.0042, 5), this.twigMat);
+    const lean = r(1) > 0.5 ? 1 : -1;
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.012, 0),
+      new THREE.Vector3(0.006 * lean, long * 0.18, -0.004),
+      new THREE.Vector3(0.05 * lean, long * 0.5, -0.03),
+      new THREE.Vector3((0.1 + 0.08 * r(2)) * lean, long, -0.09),
+    ]);
+    // يغلظ كلما صعد
+    const tube = new THREE.TubeGeometry(curve, 12, 1, 6);
+    const rings = tube.attributes.position;
+    const c0 = new THREE.Vector3();
+    const v0 = new THREE.Vector3();
+    for (let i = 0; i < rings.count; i++) {
+      const t = Math.floor(i / 7) / 12;
+      curve.getPointAt(t, c0);
+      v0.fromBufferAttribute(rings, i).sub(c0).multiplyScalar(0.0035 + 0.006 * t).add(c0);
+      rings.setXYZ(i, v0.x, v0.y, v0.z);
+    }
+    const stem = new THREE.Mesh(tube, this.twigMat);
     stem.castShadow = true;
     g.add(stem);
     const leaf = new THREE.Object3D();
-    const parts = Array.from({ length: 8 }, (_, i) => {
-      leaf.position.copy(curve.getPoint(0.12 + 0.86 * (i / 8)));
-      leaf.rotation.set(rad(70 + 60 * r(i + 3)), i * 2.4 + r(i + 11), 0, 'YXZ');
-      leaf.scale.setScalar(0.75 + 0.55 * r(i + 20));
+    const count = Math.round(6 + long * 22);
+    const tint = new THREE.Color();
+    const lit = new THREE.Color(light);
+    const parts = Array.from({ length: count }, (_, i) => {
+      // بعضها حول عنق الثمرة، وبقيتها على طول الغصين، وكلها مائلة إلى أسفل
+      const t = i < 3 ? 0.1 + 0.07 * i : 0.25 + 0.75 * ((i - 3) / (count - 3));
+      leaf.position.copy(curve.getPoint(t));
+      // تتدلى متفرقة يميناً ويساراً، ووجهها إلى اللاعب مع التفات متفاوت
+      const side = i % 2 ? 1 : -1;
+      leaf.rotation.set(rad(-18 + 50 * r(i + 3)), rad(-38 + 76 * r(i + 11)), side * rad(62 + 78 * r(i + 31)), 'ZYX');
+      leaf.scale.setScalar(0.72 + 0.5 * r(i + 20));
       leaf.updateMatrix();
-      return this.leafGeo.clone().applyMatrix4(leaf.matrix);
+      const one = this.leafGeo.clone().applyMatrix4(leaf.matrix);
+      const sun = r(i + 40) ** 1.3;
+      const n = one.attributes.position.count;
+      const col = new Float32Array(n * 3);
+      // طرف الورقة أفتح من عنقها
+      for (let j = 0; j < n; j++) tint.set(dark).lerp(lit, clamp(sun + 0.3 * (1 - Math.floor(j / 3) / 7) - 0.12, 0, 1)).toArray(col, j * 3);
+      one.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      return one;
     });
     const leaves = new THREE.Mesh(mergeGeometries(parts), this.leafMat);
     leaves.castShadow = true;
@@ -127,10 +171,24 @@ export class Stock {
     return handRadius(kind, lerp(a, b, FRUITS[kind].size) / 2);
   }
 
-  /** يعرض مخزون الجولة كله دفعة واحدة. */
-  fill(stock: StockSlot[][]) {
+  /** ثمار شاشة البداية، قبل أن تكون هناك جولة. */
+  decorate() {
+    const tree: FruitKind[] = ['apple', 'pear', 'orange', 'mango', 'banana', 'pomegranate'];
+    const ground: FruitKind[] = ['pumpkin', 'watermelon', 'melon', 'pineapple', 'watermelon'];
+    this.fill(THROWERS.map((c) => c.slots.map((s) => ({ ...s, kind: (s.source === 'tree' ? tree : ground).shift()! }))), -9);
+  }
+
+  /** يعرض مخزون الجولة كله: ما تغير نوعه ينمو في مكانه أثناء العد التنازلي. */
+  fill(stock: StockSlot[][], time: number) {
     let i = 0;
-    for (const mine of stock) for (const s of mine) this.plant(this.slots[i++], s, -9);
+    for (const mine of stock) {
+      for (const cfg of mine) {
+        const s = this.slots[i];
+        if (s.taken || s.kind !== cfg.kind) this.plant(s, cfg, time + 0.08 * i);
+        else s.cfg = cfg;
+        i++;
+      }
+    }
   }
 
   private plant(s: Slot, cfg: StockSlot, at: number) {
@@ -140,8 +198,10 @@ export class Stock {
     this.kit.dress(s.mesh, cfg.kind);
     s.grownAt = at;
     s.taken = false;
-    s.mesh.rotation.set(0, s.phase * 3.1 + at * 0.7, 0);
-    if (cfg.source === 'ground') s.mesh.rotation.set(0.25 * Math.sin(s.phase * 5), s.phase * 3.1, 0.3 * Math.sin(s.phase * 3));
+    // وجهها إلى اللاعب مع التفات يسير، فلا يظهر ظهرها ولا موضع التقاء نقوشها
+    const turn = Math.sin(s.phase * 31 + at * 7);
+    s.mesh.rotation.set(0, turn * 0.6, 0);
+    if (cfg.source === 'ground') s.mesh.rotation.set(0.12 * Math.sin(s.phase * 5), turn * 0.45, 0.2 * Math.sin(s.phase * 3));
   }
 
   private find(thrower: number, slot: number): Slot {

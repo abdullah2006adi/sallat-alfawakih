@@ -62,8 +62,20 @@
   flex-direction: column;
   justify-content: space-between;
 }
+/* فوق الأوراق والوجوه، فيلزمه ما يفصله عنها */
+.start .lead {
+  padding: calc(3px * var(--u)) calc(18px * var(--u)) calc(4px * var(--u));
+  border-radius: 99px;
+  background: rgba(22, 27, 17, 0.72);
+  box-shadow: 0 0 0 max(1px, calc(1.2px * var(--u))) rgba(184, 156, 103, 0.55);
+  font-size: calc(14.5px * var(--u));
+  text-shadow: none;
+}
+.start .title {
+  font-size: calc(54px * var(--u));
+}
 .start .box {
-  gap: calc(5px * var(--u));
+  gap: calc(3px * var(--u));
   animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
 }
 .start .foot {
