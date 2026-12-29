@@ -11,7 +11,7 @@ import bmesh  # noqa: E402
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from common import ARGS, join, load_glb, reset, select  # noqa: E402
-from men_data import ARMPIT, FACE, SLEEVE, SLIT, WEB  # noqa: E402
+from men_data import ARMPIT, BEARD, FACE, PLATE, SLEEVE, SLIT, WEB, beard_plane  # noqa: E402
 
 name, src, work = ARGS[0], os.path.abspath(ARGS[1]), os.path.abspath(ARGS[2])
 t0 = time.time()
@@ -37,6 +37,32 @@ def tube(rings, step=0.0032):
             break
         bmesh.ops.subdivide_edges(bm, edges=long, cuts=1, use_grid_fill=True)
         bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return bm
+
+
+def sheet(rows, ny=30, nx=26):
+    """لوح رقيق منحنٍ يتبع مقدمة الرقبة ويخرج طرفاه عند خط الفك."""
+    bm = bmesh.new()
+    g = []
+    for s in (-1, 1):
+        for y in np.linspace(rows[0][0], rows[-1][0], ny):
+            _, X = beard_plane(rows, 0.0, y)
+            h = float(np.interp(y, [r[0] for r in rows], [r[4] for r in rows]))
+            for u in np.linspace(-1, 1, nx):
+                z = float(beard_plane(rows, u * X, y)[0]) + s * h
+                g.append(bm.verts.new((u * X, -z, y)))
+    at = lambda s, j, i: g[(s * ny + j) * nx + i]  # noqa: E731
+    for j in range(ny - 1):
+        for i in range(nx - 1):
+            for s in (0, 1):
+                bm.faces.new((at(s, j, i), at(s, j, i + 1), at(s, j + 1, i + 1), at(s, j + 1, i)))
+        for i in (0, nx - 1):
+            bm.faces.new((at(0, j, i), at(0, j + 1, i), at(1, j + 1, i), at(1, j, i)))
+    for i in range(nx - 1):
+        for j in (0, ny - 1):
+            bm.faces.new((at(0, j, i), at(0, j, i + 1), at(1, j, i + 1), at(1, j, i)))
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     return bm
@@ -81,12 +107,16 @@ bm.to_mesh(o.data)
 bm.free()
 log("loaded", len(o.data.vertices))
 
-cut_mats = [bpy.data.materials.new("cut_sleeve"), bpy.data.materials.new("cut_web")]
+cut_mats = [bpy.data.materials.new("cut_sleeve"), bpy.data.materials.new("cut_web"), bpy.data.materials.new("cut_neck")]
 cutters = []
 for side in "LR":
     cutters.append((tube(sleeve_rings(SLEEVE[name][side], ARMPIT[name], SLIT[name])), 0))
 for rows in WEB[name]:
     cutters.append((tube(web_rings(rows)), 1))
+for y0, y1, q in PLATE.get(name, []):
+    cutters.append((tube([[(x, y, z) for x, z in q] for y in np.linspace(y0, y1, 4)]), 1))
+if name in BEARD:
+    cutters.append((sheet(BEARD[name]), 2))
 objs = []
 for i, (b, m) in enumerate(cutters):
     me = bpy.data.meshes.new(f"cut{i}")
@@ -117,7 +147,7 @@ bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6)
 bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
 bm.verts.ensure_lookup_table()
 bm.verts.index_update()
-kind = lambda f: 1 if slots[f.material_index] == "cut_sleeve" else 2 if slots[f.material_index] == "cut_web" else 0  # noqa: E731
+kind = lambda f: {"cut_sleeve": 1, "cut_web": 2, "cut_neck": 3}.get(slots[f.material_index], 0)  # noqa: E731
 flag = np.zeros(len(bm.verts), np.int8)
 for f in bm.faces:
     k = kind(f)
@@ -186,12 +216,29 @@ def relax(verts, iters, factor=0.5):
 
 sleeve = [v for v, k in flags.items() if k == 1]
 web = [v for v, k in flags.items() if k == 2]
+
+# باطن الكم يصير محدباً بدل أن يبقى مسطحاً: يدخل قليلاً في الجذع وهو مخفي في وضع الراحة، ويظهر مستديراً عند رفع الذراع
+top = ARMPIT[name]
+for v in sleeve:
+    y, z = v.co.z, -v.co.y
+    xb, zb, xf, zf = interp(SLEEVE[name]["L" if v.co.x > 0 else "R"], y)
+    centre = xb + (xf - xb) * (z - zb) / (zf - zb)
+    if abs(v.co.x) < abs(centre):
+        continue
+    u = max(0.0, 1 - ((z - (zb + zf) / 2) / max(0.02, (zf - zb) / 2)) ** 2)
+    ramp = min(1.0, max(0.0, (top - 0.004 - y) / 0.035)) * min(1.0, max(0.0, (y - 0.585) / 0.03))
+    v.co.x -= (1 if v.co.x > 0 else -1) * 0.0125 * u ** 0.7 * ramp * ramp * (3 - 2 * ramp)
 r = rings(sleeve, 7)
 relax({v: 1 - d / 8 for v, d in r.items()}, 14)
 if web:
-    r = rings(web, 9 if name == "elder" else 6)
-    relax({v: 1 - d / 10 for v, d in r.items()}, 40 if name == "elder" else 22)
-log("relaxed", len(sleeve), len(web))
+    n = 14 if name == "elder" else 6
+    r = rings(web, n)
+    relax({v: 1 - d / (n + 1) for v, d in r.items()}, 90 if name == "elder" else 22)
+neck = [v for v, k in flags.items() if k == 3]
+if neck:
+    r = rings(neck, 2)
+    relax({v: 1 - d / 3 for v, d in r.items()}, 8)
+log("relaxed", len(sleeve), len(web), len(neck))
 
 # ابتسامة خفيفة وحاجبان مرتخيان: إزاحة موضعية ناعمة على مقدمة الوجه وحدها
 F = FACE[name]
@@ -207,9 +254,9 @@ for v in bm.verts:
     front = min(1.0, max(0.0, (z - (fx - 0.06)) / 0.03))
     g = np.exp(-(((ax - mx) / 0.0095) ** 2 + ((y - my) / 0.0085) ** 2)) * front
     ch = np.exp(-(((ax - mx * 1.35) / 0.012) ** 2 + ((y - my - 0.017) / 0.011) ** 2)) * front  # الخد يرتفع قليلاً
-    br = np.exp(-(((ax - bx * 0.8) / 0.0085) ** 2 + ((y - by) / 0.0075) ** 2)) * front
+    br = (F["raise"][0] * np.exp(-(((ax - 0.0195) / 0.016) ** 2 + ((y - by) / 0.0085) ** 2)) + F["raise"][1] * np.exp(-(((ax - bx * 0.8) / 0.0085) ** 2 + ((y - by) / 0.0075) ** 2))) * front
     v.co.x += s * F["lift"][0] * g
-    v.co.z += F["lift"][1] * g + F["lift"][1] * 0.28 * ch + F["raise"] * br
+    v.co.z += F["lift"][1] * g + F["lift"][1] * 0.28 * ch + br
     v.co.y -= 0.0012 * ch
 
 uvl = bm.loops.layers.uv.active
