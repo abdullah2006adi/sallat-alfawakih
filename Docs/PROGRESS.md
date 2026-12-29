@@ -22,8 +22,8 @@
    - `Docs/DECISIONS.md`: البنود 28 و37 و40 قديمة (حافتا الخلفية من قطع كبيرة من البستان، والكلمة بحد واحد وهالة، وحجم الملف الواحد 8.8). ويضاف قرار Unreal أو الصورة.
    - `README.md`: الصورة من البوابة الرابعة، وينقص الجدول `firefox-check` و`input-check` و`load-check`.
    - `Docs/ENVIRONMENT.md`: ينقصه Firefox 162.0.2.
-4. **لقطات التسليم** للجوال والآيباد والحاسوب في `Docs/shots/final`: `node tools/shots.mjs Docs/shots/final desktop,phone,ipad`.
-5. **بعد آخر بناء:** إعادة `load-check` و`perf` و`firefox-check`. آخر نتائجها من بناء أسبق.
+4. **لقطات التسليم** في `Docs/shots/final`، وهي من اللعبة في حالتها الحالية. تُعاد إن تغير الشكل: `node tools/shots.mjs Docs/shots/final desktop,phone,ipad`.
+5. **بعد آخر بناء:** إعادة `load-check` و`perf` و`firefox-check`. آخر نتائجها من بناء أسبق. أما الربط بنسختيه والتحكم وعشر جولات متتابعة فنجحت على البناء الحالي.
 
 ## للعودة بعد انقطاع
 
