@@ -190,6 +190,91 @@ for cx, cy, rad_ in ((828, 381, 23), (764, 463, 23)):
     sx_, sy_ = cx * W / 2720, cy * H / 1530
     canvas.hole(sx_, sy_, rad_)
     canvas.patch(int(sx_ + el) - 40, int(sy_ + et) - 40, 80, 80, rows=(H * 0.12, H * 0.36), cols=(W * 0.16, W * 0.46), ok=fruitless, slack=1.0, tight=True)
+
+
+class Flank:
+    """ما خارج إطار الصورة يميناً ويساراً من الأفق إلى أسفلها: سماء صافية، وتتمة الشجرة البعيدة المقصوصة
+    عند الحافة، ثم قطع كبيرة من البستان والعشب. والقطع الصغيرة هنا كانت تقص الأشجار وتترك غصيناً طافياً في
+    السماء وتكرر الزهور كل بضعة أشبار.
+
+    الجانب الأيمن يُعالج مقلوباً، فتُحسب الأعمدة كلها من حافة الصورة إلى داخلها.
+    """
+
+    def __init__(self, right):
+        turn = (lambda a: a[:, ::-1]) if right else (lambda a: a)
+        self.im, self.sx, self.sy = turn(canvas.im), turn(canvas.sx), turn(canvas.sy)
+        self.src, self.sky = turn(im), turn(sky).astype(np.float32)
+        self.real = (lambda x: W - 1 - x) if right else (lambda x: x)
+        # ما غيّرته القطع الصغيرة داخل إطار الصورة يعود إلى أصله
+        at = np.s_[et : et + H, el : el + OV + 8]
+        self.im[at] = self.src[:, : OV + 8]
+        yy, xx = np.mgrid[0:H, 0 : OV + 8].astype(np.float32)
+        self.sx[at], self.sy[at] = self.real(xx), yy
+
+    def horizon(self, tree, last):
+        """السماء والشجرة البعيدة حتى الصف last. وtree عرض الظاهر من الشجرة داخل الصورة."""
+        n = el
+        yy, xx = np.mgrid[0:last, 0:n].astype(np.float32)
+        away = n - xx  # البعد عن حافة الصورة
+        # السماء مقلوبة حيث هي صافية، وممزوجة مما حولها حيث كان ورق
+        clear = cv2.remap(cv2.erode(self.sky, np.ones((5, 5))), away, yy, cv2.INTER_LINEAR)
+        w = ((clear > 0.97) & (yy < 430)).astype(np.float32)
+        M = cv2.remap(self.src, away, yy, cv2.INTER_LINEAR).astype(np.float32)
+        fill, have = np.zeros_like(M), np.zeros_like(w)
+        for sig in (18, 50, 140):
+            k = cv2.GaussianBlur(w, (0, 0), sig)
+            near = cv2.GaussianBlur(M * w[..., None], (0, 0), sig) / np.maximum(k, 1e-4)[..., None]
+            a = np.clip(k / 0.25, 0, 1) * (1 - have)
+            fill, have = fill + near * a[..., None], have + a
+        fill /= np.maximum(have, 1e-3)[..., None]
+        keep = cv2.GaussianBlur(cv2.erode(w, np.ones((9, 9))), (0, 0), 4)[..., None]
+        base = M * keep + fill * (1 - keep)
+        # تتمة الشجرة: نصفها الظاهر أضيق ومموَّجاً، فلا يتناظر النصفان
+        wave = [cv2.GaussianBlur(np.random.default_rng(k).standard_normal((last, n)).astype(np.float32), (0, 0), 30) for k in (21, 22)]
+        wave = [b_ / b_.std() * 5 * np.clip(away / 40, 0, 1) for b_ in wave]
+        tx, ty = 1.32 * away + wave[0], yy + 0.1 * away + wave[1]
+        T = cv2.remap(self.src, tx, ty, cv2.INTER_CUBIC).astype(np.float32)
+        a = np.clip((tree - tx) / 26, 0, 1) * np.clip((ty - 245) / 40, 0, 1)
+        out = base * (1 - a[..., None]) + T * a[..., None]
+        down = np.clip((yy - 60) / 60, 0, 1)  # أعلى السماء يبقى كما هو
+        at = np.s_[et : et + last, :n]
+        self.im[at] = np.clip(self.im[at] * (1 - down[..., None]) + out * down[..., None] + 0.5, 0, 255).astype(np.uint8)
+        # مواضع السماء الممزوجة تأخذ عمقها وثباتها من سماء صافية
+        self.sx[at] = np.where(down < 0.5, self.sx[at], self.real(np.where(a > 0.5, tx, np.where(w > 0.5, away, 60))))
+        self.sy[at] = np.where(down < 0.5, self.sy[at], np.where(a > 0.5, ty, np.where(w > 0.5, yy, 150)))
+
+    def piece(self, s, top, bot, zt, zb, ov, trees=False):
+        """قطعة من الصفوف نفسها، أول أعمدتها s، تُقص حدودها الثلاثة على أقل المسارات فرقاً.
+        zt وzb وov عرض التداخل من الأعلى والأسفل ومن جهة الصورة."""
+        n, h_ = el, bot - top
+        at = np.s_[et + top : et + bot, 0 : n + ov]
+        new, old = self.src[top:bot, s : s + n + ov].astype(np.float32), self.im[at].astype(np.float32)
+        # يُسوَّى ضوؤها بما يجاورها: الأشجار بفرق يتلاشى كلما ابتعدت، فالضباب يزيد وينقص، والعشب بنسبة تحفظ تباينه
+        level = lambda a: cv2.GaussianBlur(a[:, n:].mean(1, keepdims=True), (1, 0), 0, sigmaY=30, borderType=cv2.BORDER_REPLICATE)
+        if trees:
+            new += (level(old) - level(new)) * np.clip((np.arange(n + ov)[None, :, None] - n * 0.2) / (n * 0.8), 0, 1)
+        else:
+            new *= np.clip(level(old) / np.maximum(level(new), 1), 0.55, 1.5)
+        err = ((new - old) ** 2).sum(-1)
+        take = np.ones((h_, n + ov), np.float32)
+        take[:zt] *= np.arange(zt)[:, None] > _cut(err[:zt].T)[None]
+        take[h_ - zb :] *= np.arange(zb)[:, None] < _cut(err[h_ - zb :].T)[None]
+        take[:, n:] *= np.arange(ov)[None] < _cut(err[:, n:])[:, None]
+        soft = cv2.GaussianBlur(take, (0, 0), 1.6)
+        self.im[at] = np.clip(old * (1 - soft[..., None]) + new * soft[..., None] + 0.5, 0, 255).astype(np.uint8)
+        yy, xx = np.mgrid[top:bot, s : s + n + ov].astype(np.float32)
+        self.sx[at] = np.where(soft > 0.5, self.real(xx), self.sx[at])
+        self.sy[at] = np.where(soft > 0.5, yy, self.sy[at])
+
+
+left_, right_ = Flank(False), Flank(True)
+left_.horizon(236, 530)
+left_.piece(146, 420, 900, 110, 70, 110, trees=True)
+left_.piece(300, 830, H - 2, 70, 60, 110)
+right_.horizon(200, 535)
+right_.piece(185, 425, 760, 110, 70, 110, trees=True)
+right_.piece(60, 690, H - 2, 70, 60, 110)
+
 # طرفا التاج: قطعة من حافة التاج نفسها، يُقص حدها بين الأوراق وتُسوَّى سماؤها بما حولها.
 # والقلب هنا يصنع ورقاً متناظراً كالمرآة، يراه اللاعب في الشاشات العالية كلما مال إلى الطرف.
 JOIN, SIDE = 64, 90
