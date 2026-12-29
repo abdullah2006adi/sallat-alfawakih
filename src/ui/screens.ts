@@ -23,7 +23,8 @@ export interface Actions {
 
 export class Screens {
   readonly root = el('div', { cls: 'screens' });
-  private readonly loading = this.make('loading');
+  /** مكتوبة في index.html نفسه، فتظهر قبل وصول هذا البرنامج. */
+  private readonly loading = document.getElementById('loading')!;
   private readonly start = this.make('start');
   private readonly guide = this.make('guide');
   private readonly paused = this.make('paused dim');
@@ -32,14 +33,14 @@ export class Screens {
   private readonly credits = this.make('credits dim');
   private readonly turn = this.make('turn dim');
   private readonly error = this.make('error dim');
-  private readonly bar = el('i');
-  private readonly percent = el('span', { dir: 'ltr' }, '0%');
+  private readonly bar = this.loading.querySelector<HTMLElement>('.track i')!;
+  private readonly status = this.loading.querySelector('p')!;
+  private readonly percent = this.status.querySelector('span')!;
+  private readonly fallen = [...this.loading.querySelectorAll('.f')];
   private level: Level = 'medium';
 
   constructor(private readonly on: Actions, private readonly settings: Settings) {
-    this.loading.append(el('div', { cls: 'box' }, this.title(), el('div', { cls: 'track' }, this.bar), el('p', {}, 'تُجهَّز الثمار ', this.percent)));
     this.turn.append(el('div', { cls: 'box' }, icon('phone', 'icon spin'), el('h2', {}, 'أدر جهازك إلى الوضع العرضي'), el('p', {}, 'توقف الوقت، ويعود حين تعود الشاشة عرضية.')));
-    this.loading.hidden = false;
   }
 
   private make(cls: string): HTMLElement {
@@ -63,6 +64,24 @@ export class Screens {
   progress(f: number) {
     this.bar.style.transform = `scaleX(${f})`;
     this.percent.textContent = `${Math.round(f * 100)}%`;
+    this.fallen.forEach((x, i) => x.classList.toggle('on', f >= (i + 0.6) / this.fallen.length));
+  }
+
+  /** وصل خط اللعبة، فيظهر اسمها به لا بخط الجهاز. */
+  fontReady() {
+    this.loading.classList.add('font');
+  }
+
+  private closeLoading() {
+    const s = this.loading;
+    if (s.hidden || s.classList.contains('gone')) return;
+    s.classList.add('gone');
+    setTimeout(() => (s.hidden = true), 520);
+  }
+
+  /** اكتمل التحميل، ولم تصل أسئلة الدرس بعد. */
+  waiting() {
+    this.status.textContent = 'بانتظار أسئلة الدرس';
   }
 
   get open(): boolean {
@@ -70,7 +89,8 @@ export class Screens {
   }
 
   hideAll() {
-    for (const s of [this.loading, this.start, this.guide, this.paused, this.result, this.options, this.credits, this.error]) s.hidden = true;
+    this.closeLoading();
+    for (const s of [this.start, this.guide, this.paused, this.result, this.options, this.credits, this.error]) s.hidden = true;
   }
 
   showStart(set: LessonSet, last: Level) {

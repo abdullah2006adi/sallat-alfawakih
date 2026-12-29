@@ -46,6 +46,8 @@ export function fromPlatform(cfg: Record<string, unknown>): unknown {
 export class Bridge {
   private target = '*';
   private readonly parent: Window | null;
+  private lastSent = '';
+  private arrived: (() => void) | null = null;
   onLesson: ((set: LessonSet) => void) | null = null;
 
   constructor() {
@@ -62,11 +64,25 @@ export class Bridge {
     return this.parent !== null;
   }
 
+  /** ينتظر أسئلة الدرس مدة محدودة. وإن وصلت قبل السؤال عنها عاد فوراً. */
+  lesson(ms: number): Promise<void> {
+    if (!this.parent || this.lastSent) return Promise.resolve();
+    return new Promise((done) => {
+      this.arrived = done;
+      setTimeout(done, ms);
+    });
+  }
+
   private open(data: unknown) {
+    // قد يعيد الدرس الرسالة نفسها للتأكد من وصولها، فلا تُقطع جولة بدأت
+    const key = JSON.stringify(data);
+    if (key === this.lastSent) return;
+    this.lastSent = key;
     const set = parseLesson(isObj(data) && 'bins' in data ? fromPlatform(data) : data);
     if (set.error) this.send({ type: 'unplayable', reason: set.error, rejectedQuestions: brief(set.rejected) });
     else if (set.rejected.length) this.send({ type: 'rejected', rejectedQuestions: brief(set.rejected) });
     this.onLesson?.(set);
+    this.arrived?.();
   }
 
   /** يعلن الجاهزية للدرس. وما لم يصل منه شيء، فالأسئلة المكتوبة في الصفحة. */

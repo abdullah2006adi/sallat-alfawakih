@@ -131,7 +131,7 @@ export const THROWERS: ThrowerConfig[] = [
       { source: 'tree', x: -0.32, y: 2.0, z: 0.2 },
       { source: 'tree', x: -0.62, y: 1.84, z: 0.1 },
       { source: 'ground', x: -0.4, y: 0, z: 0.36 },
-      { source: 'ground', x: 0.26, y: 0, z: 0.5 },
+      { source: 'ground', x: 0.36, y: 0, z: 0.46 },
     ],
   },
   {
@@ -152,5 +152,5 @@ export const BRIDGE = {
   origins: ['https://abdullah2006adi.github.io', 'http://localhost', 'http://127.0.0.1'],
   // المنصة تعرض الدرس في إطار معزول (sandbox) فيكون نطاقه "null"، والتحقق حينها من النافذة الأم نفسها
   allowSandboxedParent: true,
-  initTimeout: 4000,
+  initTimeout: 4000, // انتظار أسئلة الدرس بعد اكتمال التحميل، ثم تُستعمل أسئلة الصفحة
 };

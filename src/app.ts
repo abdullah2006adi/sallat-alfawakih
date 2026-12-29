@@ -1,5 +1,5 @@
 // تسلسل اللعبة: تحميل، ثم بداية، ثم شرح، ثم جولة، ثم نتيجة. وفيها الحلقة الرئيسة والإيقاف والجودة التلقائية.
-import { BASKET, STEP, type Level } from './config';
+import { BASKET, BRIDGE, STEP, type Level } from './config';
 import { GameAudio } from './audio/audio';
 import { Bridge } from './bridge/bridge';
 import { clamp } from './core/math';
@@ -93,7 +93,7 @@ export class App {
     this.lesson = this.bridge.local();
     this.bridge.onLesson = (set) => {
       this.lesson = set;
-      if (this.mode === 'start' || this.mode === 'error' || this.mode === 'result') this.home();
+      if (this.mode !== 'loading') this.home();
     };
     this.input.onGesture = () => this.wakeAudio();
     document.addEventListener('click', () => this.wakeAudio(), true);
@@ -154,19 +154,23 @@ export class App {
     if (save) saveSettings(s);
   }
 
-  /** المشهد جاهز: تبدأ الحلقة وتظهر شاشة البداية. */
-  open(world: World) {
+  /** المشهد جاهز: تبدأ الحلقة، وتُنتظر أسئلة الدرس إن كانت اللعبة داخله، ثم تظهر شاشة البداية. */
+  async open(world: World) {
     this.world = world;
     if (this.settings.quality === 'auto') this.stage.setQuality(this.input.kind === 'touch' ? 1 : 2);
     this.fit();
     this.last = performance.now();
     this.stage.renderer.setAnimationLoop((now) => this.frame(now));
-    this.home();
     this.bridge.ready();
+    if (this.bridge.embedded) this.screens.waiting();
+    await this.bridge.lesson(BRIDGE.initTimeout);
+    this.home();
   }
 
   home() {
+    if (this.mode === 'round' || this.mode === 'guide') this.input.release();
     this.sim = null;
+    this.resumeAt = 0;
     this.paused = false;
     this.hud.show(false);
     this.audio.setRhythm(false);

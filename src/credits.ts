@@ -13,7 +13,6 @@ export const CREDITS: { title: string; items: Credit[] }[] = [
   {
     title: 'مجسمات من Sketchfab، عُدِّلت للعبة',
     items: [
-      { name: 'Male Hand', by: 'Lassi Kaukonen', license: CC },
       { name: 'Watermelon', by: 'Lassi Kaukonen', license: CC },
       { name: 'Pineapple', by: 'Lassi Kaukonen', license: CC },
       { name: 'Pears in a Basket', by: 'Lassi Kaukonen', license: CC },

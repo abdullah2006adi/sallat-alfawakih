@@ -115,7 +115,7 @@ export class Backdrop {
   /** شدة الريح: صفر عند طلب تقليل الحركة. */
   strength = 1;
 
-  constructor(map: THREE.Texture, maps: THREE.Texture) {
+  constructor(readonly map: THREE.Texture, readonly maps: THREE.Texture) {
     map.colorSpace = THREE.SRGBColorSpace;
     for (const t of [map, maps]) {
       t.flipY = false;

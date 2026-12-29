@@ -85,8 +85,9 @@ export class World {
   }
 
   /** يبني برامج الرسم ويرفع الخامات أثناء شاشة التحميل، فلا يتعثر أول رمي. */
-  async warm() {
+  async warm(step: (f: number) => void) {
     const { stage } = this;
+    const rest = () => new Promise<void>((r) => setTimeout(r)); // فسحة ترسم فيها شاشة التحميل نسبتها
     const all = new THREE.Group();
     const done = this.kit.warm(all);
     for (const k of KINDS) {
@@ -104,12 +105,27 @@ export class World {
     this.update(null, 1, 0);
     this.fx.good({ x: 0, y: 1, z: -1.5 }, this.basket.group, 0.3, 0.24);
     this.fx.update(0.05);
+    // الخامات واحدة واحدة، فرفعها هو أطول ما في التجهيز
+    const textures = new Set<THREE.Texture>();
+    stage.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      for (const t of [m?.map, m?.normalMap, m?.roughnessMap, m?.aoMap]) if (t) textures.add(t);
+    });
+    for (const [i, t] of [this.backdrop.map, this.backdrop.maps, ...textures].entries()) {
+      stage.renderer.initTexture(t);
+      step((0.6 * (i + 1)) / (textures.size + 2));
+      await rest();
+    }
     // برامج الظل وبرامج ما دونه مختلفة، فتُبنى المجموعتان حتى لا يتعثر اللعب عند تغير الجودة
     const { quality } = stage;
-    for (const level of quality === 0 ? [1, 0] : [0, quality]) {
+    for (const [i, level] of (quality === 0 ? [1, 0] : [0, quality]).entries()) {
       stage.setQuality(level);
       await stage.renderer.compileAsync(stage.scene, stage.camera);
+      step(0.7 + i * 0.2);
+      await rest();
       stage.render();
+      step(0.8 + i * 0.2);
+      await rest();
     }
     all.removeFromParent();
     done();

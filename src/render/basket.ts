@@ -202,12 +202,16 @@ export class BasketView {
     bowl.uBowlSize.value.set(data.inner[0].a, data.inner[0].b, -floor, floor - 0.1);
     this.pile = new Pile(this.group, data.inner, kit);
     this.model.updateMatrixWorld(true);
+    const skin = new Set<THREE.MeshStandardMaterial>();
     this.model.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       m.frustumCulled = false;
       if (o.name.startsWith('wicker') || o.parent?.name === 'wicker') this.lineBowl(m);
+      else skin.add(m.material as THREE.MeshStandardMaterial);
     });
+    // لون البشرة كما قيس في الصورة المرجعية: أبرد قليلاً من خامتها
+    for (const m of skin) m.color.multiply(new THREE.Color(0.93, 1.06, 1.27));
     for (const s of ['L', 'R'] as const) {
       const bone = this.model.getObjectByName(`foreArm${s}`);
       if (!bone) continue;
@@ -237,8 +241,9 @@ export class BasketView {
     }
     m.geometry.setAttribute('aInner', new THREE.BufferAttribute(flag, 1));
     const mat = m.material as THREE.MeshStandardMaterial;
+    for (const t of [mat.map, mat.normalMap]) if (t) t.anisotropy = 8;
     mat.onBeforeCompile = (s) => {
-      shadeInBowl(s, 'vInner', 0.52);
+      shadeInBowl(s, 'vInner', 0.55);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aInner;\nvarying float vInner;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInner = aInner;');
       // يقرّب بين درجات العيدان، فلا يبقى عود أبيض بجانب عود داكن
       s.fragmentShader = s.fragmentShader

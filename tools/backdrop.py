@@ -103,8 +103,15 @@ trunk_d = 12.0
 depth = depth * (1 - trunk) + np.minimum(depth, trunk_d) * trunk
 canopy_d = 7.2 + 4.0 * np.exp(-(((nx - 0.5) / 0.16) ** 2)) + 1.2 * ramp(-ny, -0.12, 0.0)
 depth = np.where(canopy_zone * (1 - sky) * (1 - trunk) > 0.5, canopy_d, depth)
-inv = (1 / depth - 1 / FAR) / (1 / NEAR - 1 / FAR)
-inv = cv2.GaussianBlur(inv.astype(np.float32), (0, 0), W * 0.0035)
+inv = ((1 / depth - 1 / FAR) / (1 / NEAR - 1 / FAR)).astype(np.float32)
+# حافة الجذع والأغصان تحتفظ بعمقها كاملاً، ويقع الانتقال إلى البعيد خارجها في السماء الملساء.
+# ولولا ذلك لتعرجت الحافة وتفلطحت الثمار المرسومة كلما التفتت الكاميرا.
+cell = W * (1 + EXT_L + EXT_R) / 128  # خلية من شبكة العرض: GRID_X في src/render/backdrop.ts
+solid = np.where(np.maximum(trunk, canopy_zone * (1 - sky)) > 0.5, inv, 0)
+k = 2 * round(2 * cell) + 1
+spread = cv2.dilate(solid, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+inv = np.where(depth > 15, np.maximum(inv, spread), inv)
+inv = cv2.GaussianBlur(inv, (0, 0), cell * 0.45)
 
 # ---------- مقدار التموج ----------
 # الأطراف السفلى والخارجية من الأغصان أكثر حركة من وسط الشجرة

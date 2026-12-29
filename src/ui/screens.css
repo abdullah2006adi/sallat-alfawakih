@@ -45,9 +45,9 @@
 .title::after {
   content: attr(data-text);
   position: absolute;
-  inset: 0;
+  inset: 0 0 -0.3em; /* الصندوق أطول من السطر، حتى يبلغ التدرج ذيول الحروف */
   -webkit-text-stroke: 0;
-  background: linear-gradient(#fff8e2 22%, #ffdf97 62%, #eab050);
+  background: linear-gradient(#fff8e2 17%, #ffdf97 49%, #eab050 80%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -203,35 +203,6 @@ input:focus-visible {
   width: calc(42px * var(--u));
   height: calc(42px * var(--u));
   padding: calc(9px * var(--u));
-}
-
-/* التحميل */
-.loading {
-  background: #232a14;
-}
-.loading .box {
-  gap: calc(14px * var(--u));
-}
-.track {
-  width: calc(300px * var(--u));
-  height: calc(9px * var(--u));
-  border-radius: 99px;
-  overflow: hidden;
-  background: rgba(8, 11, 3, 0.6);
-  box-shadow: 0 0 0 max(1.2px, calc(1.4px * var(--u))) #a88d5c;
-}
-.track i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #c98a2c, #ffd97c);
-  transform: scaleX(0);
-  transform-origin: 100% 50%;
-  transition: transform 0.2s;
-}
-.loading p {
-  font-size: calc(14px * var(--u));
-  color: #e6d6ac;
 }
 
 /* الشرح */
@@ -582,7 +553,7 @@ input[type='range']::-moz-range-thumb {
   padding: 0 8%;
 }
 .turn {
-  background: rgba(24, 30, 13, 0.94);
+  background: radial-gradient(90% 60% at 50% 45%, #3a4720, #1b2310 85%);
   z-index: 3;
 }
 .turn h2 {

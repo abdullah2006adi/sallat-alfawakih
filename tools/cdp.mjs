@@ -7,6 +7,9 @@ import { join } from 'node:path';
 const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(existsSync);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** يبقي الإطارات المعزولة في عملية الصفحة نفسها، فيمكن فحص ما بداخلها. */
+export const ONE_PROCESS = ['--disable-site-isolation-trials', '--disable-features=IsolateSandboxedIframes,IsolateOrigins,site-per-process'];
+
 export async function launch(extra = []) {
   const dir = mkdtempSync(join(tmpdir(), 'fb-chrome-'));
   const proc = spawn(CHROME, [
@@ -40,13 +43,21 @@ async function openPage(port) {
   let id = 0;
   const wait = new Map();
   const logs = [];
+  const frames = new Map(); // سياق كل إطار داخل الصفحة
+  const requests = [];
+  const listeners = new Map();
   ws.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
+    listeners.get(m.method)?.(m.params);
     if (m.id) {
       const [ok, bad] = wait.get(m.id) ?? [];
       wait.delete(m.id);
       m.error ? bad?.(new Error(m.error.message)) : ok?.(m.result);
     } else if (m.method === 'Runtime.consoleAPICalled') logs.push(`[${m.params.type}] ${m.params.args.map((a) => a.value ?? a.description ?? '').join(' ')}`);
+    else if (m.method === 'Runtime.executionContextCreated') {
+      const c = m.params.context;
+      if (c.auxData?.isDefault) frames.set(c.auxData.frameId, c.id);
+    } else if (m.method === 'Network.requestWillBeSent') requests.push(m.params.request.url);
     else if (m.method === 'Runtime.exceptionThrown') logs.push(`[exception] ${m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text}`);
     else if (m.method === 'Log.entryAdded') logs.push(`[${m.params.entry.level}] ${m.params.entry.text} ${m.params.entry.url ?? ''}`);
   };
@@ -55,6 +66,12 @@ async function openPage(port) {
   const page = {
     send,
     logs,
+    requests,
+    /** يستمع إلى حدث من بروتوكول المتصفح، ويعيد دالة الإيقاف. */
+    onEvent(method, f) {
+      listeners.set(method, f);
+      return () => listeners.delete(method);
+    },
     async size(width, height, dpr = 1, mobile = false) {
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile });
       await send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: mobile ? 5 : 1 });
@@ -62,6 +79,16 @@ async function openPage(port) {
     goto: (url) => send('Page.navigate', { url }),
     async eval(expression) {
       const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+      return r.result.value;
+    },
+    /** تنفيذ داخل إطار متداخل. path مواضع الإطارات من الصفحة إلى الداخل، مثل [0, 0]. يلزمه تشغيل المتصفح بـ ONE_PROCESS. */
+    async inFrame(path, expression) {
+      let node = (await send('Page.getFrameTree')).frameTree;
+      for (const i of path) node = node?.childFrames?.[i];
+      const contextId = node && frames.get(node.frame.id);
+      if (!contextId) throw new Error('الإطار غير موجود');
+      const r = await send('Runtime.evaluate', { contextId, expression, awaitPromise: true, returnByValue: true, userGesture: true });
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
       return r.result.value;
     },

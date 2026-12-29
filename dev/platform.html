@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- محاكاة المنصة: صفحة المنصة، ثم درس معزول داخلها بـ srcdoc، ثم اللعبة داخل الدرس. للتجربة المحلية، ويستعملها tools/bridge-check.mjs -->
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <title>محاكاة المنصة</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; height: 100%; background: #dfe3d6; font-family: system-ui, sans-serif; }
+      iframe { border: 0; width: 100%; height: 100%; display: block; }
+    </style>
+  </head>
+  <body>
+    <template id="lesson-page">
+      <!doctype html>
+      <html lang="ar" dir="rtl">
+        <head>
+          <meta charset="utf-8" />
+          <style>
+            html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+            body { display: grid; grid-template-rows: auto 1fr auto; }
+            p { margin: 0; padding: 6px 12px; background: #f4f1e6; }
+            iframe { border: 0; width: 100%; height: 100%; display: block; }
+          </style>
+        </head>
+        <body>
+          <p>درس تجريبي: صنّف ثم تابع</p>
+          <iframe id="basket" src="GAME_URL" allow="autoplay; fullscreen"></iframe>
+          <p id="state">بانتظار اللعبة</p>
+          <script>
+            const LESSON = JSON.parse('LESSON_JSON');
+            const frame = document.getElementById('basket');
+            const state = document.getElementById('state');
+            window.log = [];
+            addEventListener('message', (e) => {
+              if (e.source !== frame.contentWindow) return;
+              log.push(e.data);
+              if (e.data.type === 'ready') frame.contentWindow.postMessage(LESSON, '*');
+              if (e.data.type === 'result') {
+                state.textContent = 'الدرجة ' + e.data.score + ' من ' + e.data.outOf;
+                parent.postMessage({ iste: 'submit', data: { auto: e.data.score, scores: { basket: e.data.score } } }, '*');
+              }
+              if (e.data.type === 'continue') state.textContent = 'تابع الطالب إلى الجزء التالي';
+            });
+          </script>
+        </body>
+      </html>
+    </template>
+    <iframe id="platform" sandbox="allow-scripts"></iframe>
+    <script>
+      const q = new URLSearchParams(location.hash.slice(1));
+      const lesson = q.get('lesson') ? JSON.parse(q.get('lesson')) : {
+        type: 'start',
+        level: 'easy',
+        seconds: null,
+        questions: [
+          { text: 'أيٌّ مما يأتي من أركان الإسلام؟', correct: ['الشهادتان', 'الصلاة', 'الزكاة', 'الصيام', 'الحج'], wrong: ['السفر', 'التجارة', 'الرياضة', 'الزراعة'] },
+          { text: 'أيُّ العبارات الآتية ذكرٌ؟', correct: ['سبحان الله', 'الحمد لله'], wrong: ['صباح الخير'] },
+        ],
+      };
+      window.log = [];
+      addEventListener('message', (e) => log.push(e.data));
+      const page = document.getElementById('lesson-page').innerHTML
+        .replace('GAME_URL', q.get('game') ?? new URL('../web/', location.href).href)
+        .replace('LESSON_JSON', () => JSON.stringify(lesson).replace(/[\\'<]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')));
+      document.getElementById('platform').srcdoc = page;
+    </script>
+  </body>
+</html>

@@ -25,7 +25,7 @@
 | الأصل | استعماله |
 |---|---|
 | `youth.glb`، `farmer.glb`، `elder.glb` | الرجال الثلاثة: خُفّضت مثلثاتهم وخُبزت خاماتهم وبُنيت هياكلهم في Blender |
-| `basket.glb` | مرجع للشكل فقط. السلة النهائية منسوجة في Blender |
+| `basket.glb` | يدا اللاعب، بعد تنظيفهما وإكمال الساعدين والكمين في Blender. أما السلة فمنه شكلها فقط، ونسيجها مبني عندنا |
 
 **الرخصة:** ما يُولَّد أثناء اشتراك مدفوع ملك لصاحب الاشتراك، ويجوز تعديله ونشره واستعماله تجارياً، ويبقى كذلك بعد انتهاء الاشتراك. المصدر: المادة 5.2.2 من [شروط Tripo](https://www.tripo3d.ai/terms) بتاريخ 13 نوفمبر 2026، وقد قُرئت في 29 ديسمبر 2026. الاشتراك وقت التوليد: Pro.
 
@@ -35,14 +35,13 @@
 
 | الأصل | صاحب العمل | الرابط | استعماله |
 |---|---|---|---|
-| Male Hand | Lassi Kaukonen (@thesidekick) | [صفحته](https://sketchfab.com/3d-models/26b30d91fa114254a8defeca49042434) | يدا اللاعب |
-| Watermelon | Lassi Kaukonen | [صفحته](https://sketchfab.com/3d-models/294b5774d94141358a7b6b1708860dde) | البطيخ |
-| Pineapple | Lassi Kaukonen | [صفحته](https://sketchfab.com/3d-models/3debe241ac7e401aa36ae944daa1708e) | الأناناس |
+| Watermelon | Lassi Kaukonen (@thesidekick) | [صفحته](https://sketchfab.com/3d-models/294b5774d94141358a7b6b1708860dde) | البطيخ |
+| Pineapple | Lassi Kaukonen | [صفحته](https://sketchfab.com/3d-models/3debe241ac7e401aa36ae944daa1708e) | جسم الأناناس، وتاجه من عملنا |
 | Pears in a Basket | Lassi Kaukonen | [صفحته](https://sketchfab.com/3d-models/df99c4f106bd4176ad467848994b7b8c) | الكمثرى |
 | Mango | STUDIO DUCKBILL (@DuckbillStudio) | [صفحته](https://sketchfab.com/3d-models/ef55eaf1a8ef4c168ffb0560145cb229) | المانجو |
 | Cantaloupe Melon | ramus.kaulitzke | [صفحته](https://sketchfab.com/3d-models/15f8ceaf052b4152b765f84610c0054c) | الشمام |
-| Apple | Eydeet (@eydeet) | [صفحته](https://sketchfab.com/3d-models/790093f476a04e49a6873e820bca04c5) | التفاح |
-| Game Ready Fruit Asset Pack | Meerschaum Digital | [صفحته](https://sketchfab.com/3d-models/105da0b01b414fceb2feac631b0f64e8) | بقية الثمار |
+| Apple | Eydeet (@eydeet) | [صفحته](https://sketchfab.com/3d-models/790093f476a04e49a6873e820bca04c5) | التفاحة الخضراء، ولونها من عملنا |
+| Game Ready Fruit Asset Pack | Meerschaum Digital | [صفحته](https://sketchfab.com/3d-models/105da0b01b414fceb2feac631b0f64e8) | البرتقالة، والتفاصيل الدقيقة لقشرة اليقطين |
 
 حزمة Meerschaum Digital مبنية على أعمال برخصة CC BY لكل من mjkzz وMoshe Caine وImagineer وSTUDIO DUCKBILL وtanophotogrammetry وnash808 وYu وSmallpoly، فيُذكرون معها.
 
@@ -50,12 +49,14 @@
 
 ## مجسمات بلا قيد (CC0)
 
-| الأصل | صاحب العمل | الرابط |
-|---|---|---|
-| Food Apple 01 | Oliver Harries | [Poly Haven](https://polyhaven.com/a/food_apple_01) |
-| Food Pomegranate 01 | Oliver Harries | [Poly Haven](https://polyhaven.com/a/food_pomegranate_01) |
-| Lemon | Kuutti Siitonen | [Poly Haven](https://polyhaven.com/a/lemon) |
-| Bananas | Alexander Shulha | [Poly Haven](https://polyhaven.com/a/bananas) |
+| الأصل | صاحب العمل | الرابط | استعماله |
+|---|---|---|---|
+| Food Apple 01 | Oliver Harries | [Poly Haven](https://polyhaven.com/a/food_apple_01) | التفاحة الحمراء |
+| Food Pomegranate 01 | Oliver Harries | [Poly Haven](https://polyhaven.com/a/food_pomegranate_01) | الرمانة |
+| Lemon | Kuutti Siitonen | [Poly Haven](https://polyhaven.com/a/lemon) | الليمونة |
+| Bananas | Alexander Shulha | [Poly Haven](https://polyhaven.com/a/bananas) | قشرة الموز، والعذق من عملنا |
+
+العنب كله، وجسم اليقطين، وأوراق الثمار وسيقانها من عملنا في Blender.
 
 ## الخطوط (SIL OFL 1.1)
 
@@ -91,3 +92,4 @@
 | قبضتان من 1Matzh | سلسلة الرخص غير واضحة |
 | أذرع بقفازات للمنظور الأول | لا تناسب المشهد |
 | يد برخصة NC | تمنع الاستعمال التجاري |
+| [Male Hand](https://sketchfab.com/3d-models/26b30d91fa114254a8defeca49042434)، صاحبه Lassi Kaukonen، CC BY 4.0 | نُزّل ولم يُستعمل: اليدان من مجسم السلة أقرب إلى المرجع |
