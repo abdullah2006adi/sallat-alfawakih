@@ -1,4 +1,4 @@
-// الثمار: أشكالها وخاماتها، والكلمة المدمجة في سطحها، وذوبانها عند الفوات.
+// الثمار: أشكالها وخاماتها، والكلمة المدمجة في سطحها، وتلاشيها عند الفوات.
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { FRUIT } from '../config';
@@ -37,23 +37,9 @@ uniform vec3 uEdge;
 uniform float uCard;   // 1 للبطاقة المستوية، و0 لسطح الثمرة
 uniform float uLabel;
 uniform float uFade;
-uniform float uInBowl;
-float cell(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-float grain(vec3 p) {
-  vec3 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(cell(i), cell(i + vec3(1, 0, 0)), f.x), mix(cell(i + vec3(0, 1, 0)), cell(i + vec3(1, 1, 0)), f.x), f.y),
-             mix(mix(cell(i + vec3(0, 0, 1)), cell(i + vec3(1, 0, 1)), f.x), mix(cell(i + vec3(0, 1, 1)), cell(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}`;
+uniform float uInBowl;`;
 
 const PAINT = /* glsl */ `
-float burn = 0.0;
-if (uFade > 0.0) {
-  float n = grain(vLocal * 5.0 + 9.0) * 0.75 + grain(vLocal * 14.0) * 0.25;
-  float rest = n - uFade * 1.1 + 0.05;
-  if (rest < 0.0) discard;
-  burn = 1.0 - smoothstep(0.0, 0.14, rest);
-}
 // الكلمة تلتف مع سطح الثمرة: بين الإسقاط المستوي والزاوية
 float bend = mix(vLocal.x, atan(vLocal.x, max(vLocal.z, 0.02)), 0.4 * (1.0 - uCard));
 vec2 at = vec2(bend - uBox.x, vLocal.y - uBox.y) / uBox.zw * 0.5 + 0.5;
@@ -64,14 +50,18 @@ vec4 word = vec4(mix(uEdge, uFill, clamp(ink.r / max(ink.g, 0.004), 0.0, 1.0)), 
 word.a *= uLabel * step(0.02, vLocal.z) * step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0);
 diffuseColor.rgb = mix(diffuseColor.rgb, word.rgb * 0.6, word.a);`;
 
-// جزء من ضوء الكلمة ثابت، فلا تعتم حين تكون الثمرة في الظل
+// جزء من ضوء الكلمة ثابت، فلا تعتم حين تكون الثمرة في الظل. والمتلاشية يلمع محيطها لمعاناً خافتاً
 const GLOW = /* glsl */ `
-totalEmissiveRadiance = totalEmissiveRadiance * (1.0 - word.a) + word.rgb * word.a * 0.42 + vec3(1.0, 0.68, 0.24) * burn * 1.6;`;
+float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+totalEmissiveRadiance = totalEmissiveRadiance * (1.0 - word.a) + word.rgb * word.a * 0.42 + vec3(1.0, 0.76, 0.4) * rim * rim * uFade * 0.9;`;
 
 type Uniforms = Record<'uWord' | 'uBox' | 'uFill' | 'uEdge' | 'uCard' | 'uLabel' | 'uFade' | 'uInBowl', THREE.IUniform>;
 
 function live(base: THREE.MeshStandardMaterial, u: Uniforms): THREE.MeshStandardMaterial {
   const m = base.clone();
+  m.transparent = true; // للتلاشي. وهي قبله معتمة تماماً
+  m.alphaToCoverage = false;
+  if (m.alphaTest) m.alphaTest = 0.04; // حافة البطاقة تنعم بالمزج
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     shadeInBowl(s, 'uInBowl');
@@ -79,7 +69,8 @@ function live(base: THREE.MeshStandardMaterial, u: Uniforms): THREE.MeshStandard
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${HEAD}`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${PAINT}`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${GLOW}`);
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${GLOW}`)
+      .replace('#include <opaque_fragment>', 'diffuseColor.a *= 1.0 - uFade;\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'live-fruit';
   return m;
@@ -147,7 +138,7 @@ export class LiveFruit {
     this.u.uInBowl.value = v;
   }
 
-  /** ذوبان الثمرة من 0 إلى 1. */
+  /** تلاشي الثمرة من 0 إلى 1. */
   set fade(v: number) {
     this.u.uFade.value = v;
   }

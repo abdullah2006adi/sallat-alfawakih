@@ -38,7 +38,7 @@ interface Live {
   phase: number;
   p: THREE.Vector3;
   v: THREE.Vector3;
-  size: number; // حجمها لحظة ارتدادها
+  size: number; // حجمها عند بداية الحالة
 }
 
 const q1 = new THREE.Quaternion();
@@ -162,6 +162,7 @@ export class World {
   private set(l: Live, mode: Mode) {
     l.mode = mode;
     l.at = this.time;
+    l.size = l.fruit.group.scale.x;
   }
 
   event(e: SimEvent, sim: Sim) {
@@ -210,11 +211,10 @@ export class World {
           this.fx.good(sim.basket.pos, this.basket.group, mouthA, mouthB);
           man.reaction('good', this.time + 0.12);
         } else {
-          // ترتد من السلة خارجها، ويتلاشى نصها ثم تذوب بهدوء
+          // ترتد من السلة خارجها، ويختفي نصها ثم تتلاشى بهدوء
           const side = Math.sign(f.pos.x - sim.basket.pos.x) || (f.id % 2 ? 1 : -1);
           l.v.set(side * 0.95, 1.95, -0.5);
           l.p.copy(l.fruit.group.position);
-          l.size = l.fruit.group.scale.x;
           this.set(l, 'out');
           this.basket.bump(1.35);
           this.basket.flinch();
@@ -262,7 +262,7 @@ export class World {
   private toPile(l: Live, f: Flight) {
     const g = l.fruit.group;
     const p = this.basket.toLocal(g.position, v1).clone();
-    const v = this.basket.dirToLocal({ x: f.vel.x * 0.35, y: Math.min(-1.1, f.vel.y), z: f.vel.z * 0.4 }, v2).clone();
+    const v = this.basket.dirToLocal({ x: f.vel.x * 0.35, y: Math.min(-1.1, f.vel.y), z: f.vel.z * 0.2 }, v2).clone();
     // تدخل من الفوهة لا من جدارها
     p.y = Math.max(p.y, 0.02);
     const q = q1.copy(this.basket.group.quaternion).invert().multiply(g.quaternion).clone();
@@ -310,8 +310,10 @@ export class World {
       const start = l.mode === 'fade' ? 0 : 0.28;
       g.position.set(lerp(f.prev.x, f.pos.x, alpha), lerp(f.prev.y, f.pos.y, alpha), lerp(f.prev.z, f.pos.z, alpha));
       if (l.mode === 'bounce') g.rotateZ(-Math.sign(f.vel.x) * 3.2 * dt);
+      const gone = smooth((age - start) / (end - start));
+      g.scale.setScalar(l.size * lerp(1, 0.86, gone));
       l.fruit.label = 1 - smooth(age / 0.22);
-      l.fruit.fade = smooth((age - start) / (end - start));
+      l.fruit.fade = gone;
       return age < end;
     }
     // خرجت من السلة، أو سقطت من يد الرامي عند انتهاء السؤال

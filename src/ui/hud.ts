@@ -306,7 +306,7 @@ export class Hud {
     this.card.className = `review ${done ? 'full' : ''}`;
     this.card.replaceChildren(
       el('h2', {}, icon(done ? 'check' : 'basket', 'icon'), done ? 'أحسنت! أتقنت السؤال' : 'بقي من الصحيح'),
-      done ? null! : el('div', { cls: 'chips' }, ...missing.map((m) => el('span', { cls: 'chip' }, m))),
+      ...(done ? [] : [el('div', { cls: 'chips' }, ...missing.map((m) => el('span', { cls: 'chip' }, m)))]),
     );
     this.card.hidden = false;
     this.card.animate([{ transform: 'translate(-50%,-44%) scale(.9)', opacity: 0 }, { transform: 'translate(-50%,-50%)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1.2)' });

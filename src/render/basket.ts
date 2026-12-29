@@ -322,8 +322,10 @@ export class BasketView {
       arm.bone.quaternion.copy(q2).multiply(arm.rest);
     }
 
-    const down = a3.set(0, -5.2, 0).addScaledVector(this.acc, calm ? -0.2 : -0.55);
-    this.pile.step(Math.min(dt, 1 / 30), down.applyQuaternion(q1.copy(g.quaternion).invert()));
+    const down = a3.set(0, -5.2, 0).addScaledVector(this.acc, calm ? -0.2 : -0.55).applyQuaternion(q1.copy(g.quaternion).invert());
+    // الفوهة مائلة نحو اللاعب، فلو تُركت الثمار لميلها لاختبأت خلف الحافة القريبة. تُدفع برفق إلى الجهة التي يراها
+    down.z -= 5.2 * (Math.sin(back) + BASKET.pileLean);
+    this.pile.step(Math.min(dt, 1 / 30), down);
   }
 
   /** نقطة أو سرعة من المشهد إلى فضاء السلة. */

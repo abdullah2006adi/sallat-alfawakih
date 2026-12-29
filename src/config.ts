@@ -66,6 +66,7 @@ export const BASKET = {
   magnet: 0.05, // أقصى جذب خفيف نحو المركز
   magnetTime: 0.32,
   maxTiltDeg: 12,
+  pileLean: 0.42, // دفع الثمار المتجمعة نحو الجدار البعيد حتى يراها اللاعب
   pileMax: 20,
 };
 
@@ -86,7 +87,7 @@ export const FRUIT = {
   arcMax: 0.4,
   arcFlat: 0.1, // عند الضرورة فقط: شاشة صغيرة وسؤال من سطرين
   wobbleDeg: 12,
-  fadeOut: 0.32, // زمن تلاشي الثمرة الفائتة
+  fadeOut: 0.36, // زمن تلاشي الثمرة الفائتة
 };
 
 export const THROW = {

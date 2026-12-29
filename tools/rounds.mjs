@@ -21,6 +21,9 @@ await p.eval(readFileSync(join(root, 'tools', 'player.js'), 'utf8'));
 // الزمن الذي تراه اللعبة أسرع من الحقيقي، والرسم والصوت والواجهة كلها عاملة
 await p.eval(`(() => { const f = game.frame.bind(game); const t0 = performance.now(); game.frame = (now) => f(t0 + (now - t0) * ${speed}); game.settings.seen = true; game.settings.quality = 1; game.stage.setQuality(1); })()`);
 
+// أي نص يظهر للاعب وفيه أثر من البرنامج، مثل null، يُحفظ حتى نهاية الاختبار
+await p.eval(`(() => { window.stray = new Set(); const look = () => { const m = document.body.innerText.match(/.*(null|undefined|NaN|\\[object).*/); if (m) stray.add(m[0]); }; new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true }); look(); })()`);
+
 const measure = async () => {
   await p.send('HeapProfiler.collectGarbage');
   const { usedSize } = await p.send('Runtime.getHeapUsage'); // القياس الدقيق، لا performance.memory المقرَّب
@@ -78,6 +81,8 @@ const after = await pixels();
 const diff = before.reduce((n, v, i) => n + Math.abs(v - after[i]), 0) / before.length;
 check(`يعود المشهد كما كان (الفرق ${diff.toFixed(2)} من 255، ومعظمه حركة الأوراق)`, diff < 3);
 
+const stray = await p.eval('[...stray]');
+check('لا كلمة برمجية في نص ظاهر', stray.length === 0, stray.join(' | '));
 const errors = p.logs.filter((x) => /exception|\[error\]/.test(x));
 check('بلا أخطاء في المتصفح', errors.length === 0, errors.slice(0, 5).join('\n'));
 const outside = p.requests.filter((u) => !/^(data|blob|about):/.test(u) && !u.startsWith(url.split('#')[0].replace(/index\.html$/, '')));
