@@ -2,7 +2,8 @@
 import { BASKET, BRIDGE, STEP, type Level } from './config';
 import { GameAudio } from './audio/audio';
 import { Bridge } from './bridge/bridge';
-import { clamp } from './core/math';
+import { FRUITS, type FruitKind } from './core/fruits';
+import { clamp, lerp } from './core/math';
 import type { LessonSet } from './core/questions';
 import { Sim, type SimEvent } from './core/sim';
 import { View } from './core/view';
@@ -155,9 +156,16 @@ export class App {
     if (save) saveSettings(s);
   }
 
+  /** السهم يغيب من أول الجولة، والشرح منها، ولا يعود إلا حين تتوقف: إيقاف مؤقت أو نتيجة. وفي عد العودة يغيب ثانيةً. */
+  private get playing(): boolean {
+    if (this.rotate) return false;
+    return this.mode === 'guide' || (this.mode === 'round' && (!this.paused || this.resumeAt > 0));
+  }
+
   /** المشهد جاهز: تبدأ الحلقة، وتُنتظر أسئلة الدرس إن كانت اللعبة داخله، ثم تظهر شاشة البداية. */
   async open(world: World) {
     this.world = world;
+    world.onLand = (kind, correct) => this.landed(kind, correct);
     if (this.settings.quality === 'auto') this.stage.setQuality(this.input.kind === 'touch' ? 1 : 2);
     this.fit();
     this.last = performance.now();
@@ -325,17 +333,11 @@ export class App {
         break;
       case 'catch': {
         const at = this.stage.toScreen({ x: sim.basket.pos.x, y: sim.basket.pos.y + 0.12, z: sim.basket.pos.z });
-        audio.play('land', { ...pos(sim.basket.pos), amount: world.basket.pile.items.length / BASKET.pileMax });
         hud.setTries(e.attemptsLeft, sim.current.attempts);
         if (e.correct) {
           hud.gain(at.x, at.y, e.points);
           hud.setProgress(sim.index, sim.states.length, sim.current.got.size, sim.current.q.correct.length);
-          audio.play('good', { delay: 0.07 });
-        } else {
-          hud.wrong(at.x, at.y);
-          audio.play('bad', { delay: 0.07 });
-        }
-        if (this.settings.vibrate) navigator.vibrate?.(e.correct ? 18 : [24, 40, 24]);
+        } else hud.wrong(at.x, at.y);
         break;
       }
       case 'rim':
@@ -346,7 +348,7 @@ export class App {
         break;
       case 'questionEnd':
         hud.review(e.missing);
-        audio.play(e.reason === 'complete' ? 'mastery' : 'questionEnd');
+        audio.play(e.reason === 'complete' ? 'mastery' : 'questionEnd', { delay: 0.2 }); // بعد وقع آخر ثمرة
         break;
       case 'tick':
         hud.beat();
@@ -356,6 +358,15 @@ export class App {
         this.finish(sim);
         break;
     }
+  }
+
+  /** وقعت الثمرة في السلة: صوت وقعها بقدر ثقلها، ثم نقرة الصواب أو الخطأ. */
+  private landed(kind: FruitKind, correct: boolean) {
+    const { audio, world } = this;
+    const h = FRUITS[kind].weight;
+    audio.play('land', { ...pos(world.basket.pos), amount: world.basket.pile.items.length / BASKET.pileMax, rate: lerp(1.1, 0.86, h), gain: lerp(0.85, 1.15, h) });
+    audio.play(correct ? 'good' : 'bad', { delay: 0.06 });
+    if (this.settings.vibrate) navigator.vibrate?.(correct ? Math.round(12 + 16 * h) : [24, 40, 24]);
   }
 
   private finish(sim: Sim) {
@@ -380,6 +391,7 @@ export class App {
     const dt = clamp(ms / 1000, 0, 0.1);
     const { sim, world, input } = this;
     this.frames++;
+    document.documentElement.classList.toggle('playing', this.playing);
 
     if (this.resumeAt && !this.rotate) {
       const left = Math.ceil((this.resumeAt - now) / 500);

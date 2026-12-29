@@ -63,3 +63,27 @@ export class Spring {
     this.v = 0;
   }
 }
+
+/** نابض يُدفع فيبتعد عن سكونه ثم يعود ويتجاوزه قليلاً، كيدين تتلقيان حملاً. حله تحليلي، فلا يتغير مع عدد الإطارات. */
+export class Bounce {
+  x = 0;
+  v = 0;
+  constructor(public omega: number, private readonly damp: number) {}
+  /** دفعة تبلغ به من السكون أقصى بُعد قدره peak. */
+  push(peak: number) {
+    const z = this.damp;
+    this.v += peak * this.omega * Math.exp((z / Math.sqrt(1 - z * z)) * Math.acos(z));
+  }
+  step(dt: number) {
+    const { x, v, omega: w, damp: z } = this;
+    const wd = w * Math.sqrt(1 - z * z);
+    const e = Math.exp(-z * w * dt);
+    const c = Math.cos(wd * dt);
+    const s = Math.sin(wd * dt) / wd;
+    this.x = e * (x * c + (v + z * w * x) * s);
+    this.v = e * (v * c - (w * w * x + z * w * v) * s);
+  }
+  reset() {
+    this.x = this.v = 0;
+  }
+}

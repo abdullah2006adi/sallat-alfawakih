@@ -153,6 +153,22 @@
 }
 .hud .round-btn {
   padding: 0;
+  transition: transform 0.12s, background 0.12s, border-color 0.12s;
+}
+/* يمتد مجال الزر إلى زاوية الشاشة، فيكفي دفع الفأرة إليها بلا سهم */
+.hud .round-btn::before {
+  content: '';
+  position: absolute;
+  inset: -1em -0.3em -0.3em -1em;
+}
+@media (hover: hover) {
+  .playing .round-btn:hover,
+  .playing .skip:hover {
+    border-color: #ffe9b0;
+    background: #a8741f;
+    color: #fff6dc;
+    transform: scale(1.12);
+  }
 }
 .hud .round-btn svg {
   width: 56%;

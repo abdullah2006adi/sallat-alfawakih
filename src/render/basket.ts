@@ -1,9 +1,9 @@
 // السلة واليدان، والثمار المتجمعة فيها. الموضع من المنطق مباشرة، وما هنا ميلٌ واهتزاز وتظليل فقط.
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { BASKET, CAMERA } from '../config';
+import { BASKET, CAMERA, WEIGHT } from '../config';
 import { FRUITS, type FruitKind } from '../core/fruits';
-import { clamp, lerp, rad, smooth, type V3 } from '../core/math';
+import { Bounce, clamp, lerp, rad, smooth, type V3 } from '../core/math';
 import { bowl, BOWL_SUN, shadeInBowl } from './bowl';
 import type { FruitKit, LiveFruit } from './fruit';
 
@@ -26,6 +26,7 @@ interface Item {
   bulk: number; // نصف قطر كرة تساويها حجماً، نسبة إلى r
   age: number;
   live: LiveFruit | null; // الثمرة بكلمتها حتى تتلاشى الكلمة
+  falling: boolean; // لم تلامس القاع ولا ثمرة بعد
 }
 
 const a1 = new THREE.Vector3();
@@ -33,11 +34,15 @@ const a2 = new THREE.Vector3();
 const a3 = new THREE.Vector3();
 const q1 = new THREE.Quaternion();
 const q2 = new THREE.Quaternion();
+const between = (pair: readonly number[], t: number) => lerp(pair[0], pair[1], t);
 
 /** كومة الثمار: كرات خفيفة تتدافع داخل التجويف، وتتأثر بتسارع السلة وميلها. */
 export class Pile {
   readonly items: Item[] = [];
   private readonly materials = new Map<FruitKind, THREE.Material>();
+  private readonly landed: Item[] = [];
+  /** تُستدعى مرة لكل ثمرة، لحظة وقوعها على القاع أو على ما قبلها. */
+  onLand: (i: { kind: FruitKind; p: THREE.Vector3 }) => void = () => {};
   constructor(private readonly group: THREE.Object3D, private readonly inner: BasketData['inner'], private readonly kit: FruitKit) {}
 
   private at(y: number): { a: number; b: number } {
@@ -79,7 +84,7 @@ export class Pile {
     if (live) this.group.add(live.group);
     const rEnd = Math.min(FRUITS[kind].natural / 2, 0.078);
     const bulk = Math.cbrt(this.kit.shape(kind).half.reduce((n, h) => n * h, 1));
-    this.items.push({ kind, mesh, p: p.clone(), v: v.clone(), spin: new THREE.Vector3(3 - 6 * Math.random(), 4 * Math.random() - 2, 3 - 6 * Math.random()), r, rEnd, bulk, age: 0, live });
+    this.items.push({ kind, mesh, p: p.clone(), v: v.clone(), spin: new THREE.Vector3(3 - 6 * Math.random(), 4 * Math.random() - 2, 3 - 6 * Math.random()), r, rEnd, bulk, age: 0, live, falling: true });
   }
 
   private drop(i: Item) {
@@ -90,9 +95,25 @@ export class Pile {
 
   clear() {
     for (const i of this.items) this.drop(i);
-    this.items.length = 0;
+    this.items.length = this.landed.length = 0;
     bowl.uBowlCount.value = 0;
     bowl.uBowlSize.value.w = this.inner[this.inner.length - 1].y - 0.1; // وإلا بقي قاع السلة معتماً في الجولة التالية
+  }
+
+  private touched(i: Item) {
+    if (!i.falling) return;
+    i.falling = false;
+    this.landed.push(i);
+  }
+
+  /** تتقافز الثمار المستقرة حين تقع بينها ثمرة. */
+  hop(v: number) {
+    for (const i of this.items) {
+      if (i.falling || i.age < 0.3) continue;
+      i.v.x += v * 0.35 * (Math.random() - 0.5);
+      i.v.y += v * (0.7 + 0.6 * Math.random());
+      i.v.z += v * 0.35 * (Math.random() - 0.5);
+    }
   }
 
   /** g: الجاذبية مضافاً إليها عكس تسارع السلة، في فضاء السلة. */
@@ -117,6 +138,8 @@ export class Pile {
             const min = (A.r + B.r) * 0.94;
             const l2 = d.lengthSq();
             if (l2 >= min * min || l2 < 1e-9) continue;
+            this.touched(A);
+            this.touched(B);
             const l = Math.sqrt(l2);
             d.multiplyScalar(1 / l);
             const push = (min - l) * 0.5;
@@ -146,6 +169,7 @@ export class Pile {
             }
           }
           if (A.p.y < floor + A.r) {
+            this.touched(A);
             A.p.y = floor + A.r;
             if (A.v.y < 0) A.v.y *= -0.18;
             A.v.x *= 0.9;
@@ -154,6 +178,9 @@ export class Pile {
         }
       }
     }
+    for (const i of items) if (i.age > 0.4) this.touched(i); // ما علق على الجدار يُعد واقعاً
+    // بعد الحلقة لا داخلها، لأن وقوعها يدفع بقية الثمار
+    for (const i of this.landed.splice(0)) this.onLand(i);
     let top = floor;
     bowl.uBowlCount.value = items.length;
     for (const [n, i] of items.entries()) {
@@ -196,8 +223,12 @@ export class BasketView {
   private readonly acc = new THREE.Vector3();
   private readonly tilt = new THREE.Vector2();
   private readonly tiltV = new THREE.Vector2();
-  private kick = 0; // هزة الالتقاط إلى أسفل
-  private kickV = 0;
+  // ثقل الثمرة: هبوط السلة، وميلها إلى جهتها، وانضغاط خوصها
+  private readonly sink = new Bounce(WEIGHT.omega[0], WEIGHT.damp);
+  private readonly roll = new Bounce(WEIGHT.omega[0], WEIGHT.damp);
+  private readonly pitch = new Bounce(WEIGHT.omega[0], WEIGHT.damp);
+  private readonly flex = new Bounce(38, 0.3);
+  private calm = false;
   private shrink = 0;
   private glow = 1; // عمر وهج الالتقاط الصحيح بالثانية
   private started = false;
@@ -261,9 +292,18 @@ export class BasketView {
     mat.needsUpdate = true;
   }
 
-  /** هزة الالتقاط: قوة من 0 إلى 1. */
-  bump(force: number) {
-    this.kickV -= 0.55 * force;
+  /** وقعت ثمرة: تهبط السلة بقدر ثقلها وتميل إلى جهتها، ثم ترفعها اليدان بلين. p موضعها في فضاء السلة. */
+  weigh(kind: FruitKind, p: { x: number; z: number }, force = 1) {
+    const h = FRUITS[kind].weight;
+    const f = force * (this.calm ? WEIGHT.calm : 1);
+    const { a, b } = this.data.inner[0];
+    const lean = f * rad(between(WEIGHT.leanDeg, h));
+    this.sink.omega = this.roll.omega = this.pitch.omega = between(WEIGHT.omega, h);
+    this.sink.push(-f * between(WEIGHT.sink, h));
+    this.roll.push(-lean * clamp(p.x / a, -1, 1));
+    this.pitch.push(lean * clamp(p.z / b, -1, 1));
+    this.flex.push(f * between(WEIGHT.flex, h));
+    this.pile.hop(f * between(WEIGHT.hop, h));
   }
 
   /** وهج ذهبي من داخل السلة عند الالتقاط الصحيح. */
@@ -278,6 +318,7 @@ export class BasketView {
 
   reset() {
     this.pile.clear();
+    for (const s of [this.sink, this.roll, this.pitch, this.flex]) s.reset();
     this.glow = 1;
     this.started = false;
   }
@@ -285,6 +326,7 @@ export class BasketView {
   /** pos: مركز الفوهة بعد الاستيفاء، وreach: نسبة المد. */
   update(pos: V3, reach: number, scale: number, dt: number, calm: boolean) {
     const g = this.group;
+    this.calm = calm;
     if (!this.started) {
       this.pos.set(pos.x, pos.y, pos.z);
       this.vel.set(0, 0, 0);
@@ -309,8 +351,7 @@ export class BasketView {
     this.tilt.x = clamp(this.tilt.x, -max * 1.25, max * 1.25);
     this.tilt.y = clamp(this.tilt.y, -max * 1.25, max * 1.25);
 
-    this.kickV += (-this.kick * 420 - this.kickV * 24) * dt;
-    this.kick += this.kickV * dt;
+    for (const s of [this.sink, this.roll, this.pitch, this.flex]) s.step(dt);
     this.shrink = Math.max(0, this.shrink - dt / 0.3);
     this.glow += dt;
     bowl.uBowlGlow.value = smooth(this.glow / 0.07) * (1 - smooth((this.glow - 0.12) / 0.5));
@@ -319,9 +360,11 @@ export class BasketView {
     const below = Math.atan2(CAMERA.height - pos.y, -pos.z);
     const open = lerp(rad(22.2 + this.data.restTiltDeg), rad(25), smooth(reach));
     const back = clamp(open - below, rad(-5), rad(17));
-    g.position.set(pos.x, pos.y + this.kick * 0.5, pos.z);
-    g.rotation.set(back + this.tilt.y + this.kick * 0.6, -pos.x * 0.1, this.tilt.x, 'YXZ');
-    g.scale.setScalar(scale * (1 - 0.075 * Math.sin(Math.PI * smooth(this.shrink))));
+    const sink = this.sink.x;
+    const wide = 1 + this.flex.x * 0.45;
+    g.position.set(pos.x, pos.y + sink, pos.z - sink * WEIGHT.back);
+    g.rotation.set(back + this.tilt.y + this.pitch.x + sink * WEIGHT.wrist, -pos.x * 0.1, this.tilt.x + this.roll.x, 'YXZ');
+    g.scale.set(wide, 1 - this.flex.x, wide).multiplyScalar(scale * (1 - 0.075 * Math.sin(Math.PI * smooth(this.shrink))));
     g.updateMatrixWorld(true);
 
     bowl.uBowlInv.value.copy(g.matrixWorld).invert();

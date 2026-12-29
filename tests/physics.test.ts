@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BASKET, ROUND, STEP, THROWERS } from '../src/config';
+import { BASKET, ROUND, STEP, THROWERS, WEIGHT } from '../src/config';
 import { arcAt, makeArc } from '../src/core/ballistics';
 import { Basket } from '../src/core/basket';
-import { Spring } from '../src/core/math';
+import { FRUITS, KINDS } from '../src/core/fruits';
+import { Bounce, Spring } from '../src/core/math';
 import { parseLesson } from '../src/core/questions';
 import { Sim, type Flight, type SimEvent } from '../src/core/sim';
 import { greedy, perfect, run } from './bots';
@@ -32,6 +33,31 @@ describe('المسار والسلة', () => {
     expect(max).toBeLessThanOrEqual(1.0001);
     expect(settled).toBeGreaterThan(0.06);
     expect(settled).toBeLessThanOrEqual(0.105);
+  });
+
+  it('هبوط السلة تحت الثمرة يبلغ القدر المطلوب، ولا يتغير مع عدد الإطارات، ثم يستقر في أقل من ثانية', () => {
+    for (const [omega, peak] of [[WEIGHT.omega[0], WEIGHT.sink[0]], [WEIGHT.omega[1], WEIGHT.sink[1]]]) {
+      const low = [30, 60, 144].map((fps) => {
+        const b = new Bounce(omega, WEIGHT.damp);
+        b.push(-peak);
+        let min = 0;
+        for (let i = 0; i < fps; i++) {
+          b.step(1 / fps);
+          min = Math.min(min, b.x);
+        }
+        expect(Math.abs(b.x)).toBeLessThan(peak * 0.02);
+        return min;
+      });
+      expect(low[2]).toBeCloseTo(-peak, 3);
+      expect(low[0]).toBeCloseTo(-peak, 2);
+    }
+  });
+
+  it('ثقل كل ثمرة بين الأخف والأثقل، وما ينبت على الأرض أثقل مما على الشجر', () => {
+    const of = (s: string) => KINDS.filter((k) => FRUITS[k].source === s).map((k) => FRUITS[k].weight);
+    for (const k of KINDS) expect(FRUITS[k].weight, k).toBeGreaterThan(0);
+    expect(Math.max(...of('ground'))).toBe(1);
+    expect(Math.min(...of('ground'))).toBeGreaterThan(Math.max(...of('tree')));
   });
 
   it('المد في 0.12 ثانية والعودة في 0.18', () => {

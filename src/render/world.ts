@@ -1,10 +1,10 @@
 // المشهد كله: يحوّل أحداث الجولة إلى حركة ومؤثرات. لا قرار هنا، فالقواعد كلها في المنطق.
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { BASKET, FRUIT, STEP } from '../config';
+import { BASKET, FRUIT, STEP, WEIGHT } from '../config';
 import { growth } from '../core/ballistics';
 import { Basket } from '../core/basket';
-import { KINDS } from '../core/fruits';
+import { FRUITS, KINDS, type FruitKind } from '../core/fruits';
 import { lerp, rad, smooth, type V3 } from '../core/math';
 import type { Flight, Sim, SimEvent, ThrowPlan } from '../core/sim';
 import type { View } from '../core/view';
@@ -68,6 +68,8 @@ export class World {
   /** سلة ما قبل الجولة: ساكنة في شاشة البداية، ويحركها اللاعب في الشرح. */
   readonly restBasket: Basket;
   free: { x: number; y: number; held: boolean } | null = null;
+  /** لحظة وقوع الثمرة في السلة: بعد عبور الفوهة بقليل، والخاطئة عند الفوهة نفسها لأنها ترتد منها. */
+  onLand: (kind: FruitKind, correct: boolean) => void = () => {};
 
   constructor(private readonly stage: Stage, assets: WorldAssets) {
     const { scene } = stage;
@@ -81,6 +83,11 @@ export class World {
     this.basket = new BasketView(assets.basket.gltf, assets.basket.data, this.kit);
     stage.lightFigure(this.basket.model, 0.75);
     this.restBasket = new Basket(stage.view);
+    this.basket.pile.onLand = ({ kind, p }) => {
+      this.basket.weigh(kind, p);
+      this.fx.good(this.basket.pos, this.basket.group, stage.view.mouthA, stage.view.mouthB);
+      this.onLand(kind, true);
+    };
     scene.add(this.backdrop.group, this.blobs.mesh, this.stock.group, this.basket.group, this.fx.mesh, ...this.men.map((m) => m.group));
   }
 
@@ -204,12 +211,9 @@ export class World {
         if (!l) break;
         const f = e.flight;
         const man = this.men[f.plan.thrower];
-        const { mouthA, mouthB } = sim.view;
         if (e.correct) {
           this.toPile(l, f);
-          this.basket.bump(1);
           this.basket.shine();
-          this.fx.good(sim.basket.pos, this.basket.group, mouthA, mouthB);
           man.reaction('good', this.time + 0.12);
         } else {
           // ترتد من السلة خارجها، ويختفي نصها ثم تتلاشى بهدوء
@@ -217,8 +221,9 @@ export class World {
           l.v.set(side * 0.95, 1.95, -0.5);
           l.p.copy(l.fruit.group.position);
           this.set(l, 'out');
-          this.basket.bump(1.35);
+          this.basket.weigh(l.plan.kind, this.basket.toLocal(f.pos, v1), 0.85);
           this.basket.flinch();
+          this.onLand(l.plan.kind, false);
           man.reaction('wrong', this.time + 0.12);
         }
         break;
@@ -226,7 +231,7 @@ export class World {
       case 'rim': {
         const l = this.find(e.flight.plan);
         if (l) this.set(l, 'bounce');
-        this.basket.bump(0.55);
+        this.basket.weigh(e.flight.plan.kind, this.basket.toLocal(e.flight.pos, v1), 0.45);
         break;
       }
       case 'miss': {
@@ -263,7 +268,8 @@ export class World {
   private toPile(l: Live, f: Flight) {
     const g = l.fruit.group;
     const p = this.basket.toLocal(g.position, v1).clone();
-    const v = this.basket.dirToLocal({ x: f.vel.x * 0.35, y: Math.min(-1.1, f.vel.y), z: f.vel.z * 0.2 }, v2).clone();
+    const fall = lerp(WEIGHT.drop[0], WEIGHT.drop[1], FRUITS[l.plan.kind].weight);
+    const v = this.basket.dirToLocal({ x: f.vel.x * 0.35, y: Math.min(-fall, f.vel.y), z: f.vel.z * 0.2 }, v2).clone();
     // تدخل من الفوهة لا من جدارها
     p.y = Math.max(p.y, 0.02);
     const q = q1.copy(this.basket.group.quaternion).invert().multiply(g.quaternion).clone();
