@@ -23,6 +23,7 @@ interface Item {
   spin: THREE.Vector3;
   r: number;
   rEnd: number;
+  bulk: number; // نصف قطر كرة تساويها حجماً، نسبة إلى r
   age: number;
   live: LiveFruit | null; // الثمرة بكلمتها حتى تتلاشى الكلمة
 }
@@ -77,7 +78,8 @@ export class Pile {
     this.group.add(mesh);
     if (live) this.group.add(live.group);
     const rEnd = Math.min(FRUITS[kind].natural / 2, 0.078);
-    this.items.push({ kind, mesh, p: p.clone(), v: v.clone(), spin: new THREE.Vector3(3 - 6 * Math.random(), 4 * Math.random() - 2, 3 - 6 * Math.random()), r, rEnd, age: 0, live });
+    const bulk = Math.cbrt(this.kit.shape(kind).half.reduce((n, h) => n * h, 1));
+    this.items.push({ kind, mesh, p: p.clone(), v: v.clone(), spin: new THREE.Vector3(3 - 6 * Math.random(), 4 * Math.random() - 2, 3 - 6 * Math.random()), r, rEnd, bulk, age: 0, live });
   }
 
   private drop(i: Item) {
@@ -89,6 +91,8 @@ export class Pile {
   clear() {
     for (const i of this.items) this.drop(i);
     this.items.length = 0;
+    bowl.uBowlCount.value = 0;
+    bowl.uBowlSize.value.w = this.inner[this.inner.length - 1].y - 0.1; // وإلا بقي قاع السلة معتماً في الجولة التالية
   }
 
   /** g: الجاذبية مضافاً إليها عكس تسارع السلة، في فضاء السلة. */
@@ -151,7 +155,9 @@ export class Pile {
       }
     }
     let top = floor;
-    for (const i of items) {
+    bowl.uBowlCount.value = items.length;
+    for (const [n, i] of items.entries()) {
+      bowl.uBowlFruit.value[n].set(i.p.x, i.p.y, i.p.z, i.r * i.bulk);
       // تتدحرج بقدر حركتها، وتسكن حين تسكن
       const speed = i.v.length();
       i.spin.lerp(a1.set(i.v.z / i.r, 0, -i.v.x / i.r), 1 - Math.exp(-dt / 0.12));

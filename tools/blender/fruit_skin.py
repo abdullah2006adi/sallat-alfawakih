@@ -237,11 +237,16 @@ def pineapple():
     R, c, ax = scan(W, "pineappleB"); bad = ~np.isfinite(R) | (UP < 13); med = np.nanmedian(R); R = np.where(bad, med, R); c = heal(c, bad, 9)
     # القاع المقطوع والأعلى تحت التاج لا يؤخذ لونهما: تُضغط زاوية الارتفاع نحو الوسط
     el = np.degrees(np.arcsin(np.clip(D[..., 1], -1, 1))); s = np.abs(el) / 90; k = np.where(el < 0, 0.42, 0.22); e2 = np.radians(np.sign(el) * 90 * (s - k * s ** 3)); az = np.arctan2(D[..., 0], np.maximum(D[..., 2], 1e-6))
-    d2 = np.stack([np.cos(e2) * np.sin(az), np.sin(e2), np.cos(e2) * np.cos(az)], -1); uv = uv_of(d2) * N - 0.5; c = bilinear(c, uv[..., 0], uv[..., 1]); r = bilinear(R, uv[..., 0], uv[..., 1])
-    low = blur(r, 26); det = np.clip(r - low, -0.06, 0.05); c = flatten(c, 100, 0.8)
+    d2 = np.stack([np.cos(e2) * np.sin(az), np.sin(e2), np.cos(e2) * np.cos(az)], -1); uv = uv_of(d2) * N - 0.5
+    # قرب القاع تتقارب خطوط الطول فتتمدد الحراشف إلى أشعة. فتُؤخذ من وسط الثمرة بعرضها الطبيعي، ثم قرص القطع في الأسفل
+    e3 = np.radians(np.clip(el + 32, -42, 0)); a3 = az * np.cos(np.radians(el)) / np.cos(e3); uv3 = uv_of(np.stack([np.cos(e3) * np.sin(a3), np.sin(e3), np.cos(e3) * np.cos(a3)], -1)) * N - 0.5; k = step(-38, -44, el)
+    f = np.clip(R - blur(R, 26), -0.06, 0.05); det = bilinear(f, uv[..., 0], uv[..., 1]) * (1 - k) + bilinear(f, uv3[..., 0], uv3[..., 1]) * k; c = bilinear(c, uv[..., 0], uv[..., 1]) * (1 - k)[..., None] + bilinear(c, uv3[..., 0], uv3[..., 1]) * k[..., None]
+    c = flatten(c, 100, 0.8)
     # أخضر الحراشف يميل إلى الذهبي كما في الصورة المرجعية
     g = np.clip((c[..., 1] / np.maximum(c[..., 0], 1e-3) - 0.75) / 0.9, 0, 1)[..., None]; c = grade(c, "#d39a36", 0.82, 0.85); c = c * (1 - 0.55 * g) + hexlin("#958a28") * (lum(c) / np.median(lum(c)[INSIDE]))[..., None] ** 0.8 * 0.55 * g
     c = c * (1 + 2.2 * det)[..., None]
+    cut = (el + 90) / 20; fib = noise(np.stack([np.cos(az) * 5, np.sin(az) * 5, cut * 1.3], -1), 2.2, 17, 3); q = np.clip(cut, 0, 1)[..., None] ** 1.6; disc = (hexlin("#b8935a") * (1 - q) + hexlin("#6d4c2a") * q) * (1 + 0.30 * fib)[..., None]
+    c = c * (1 - 0.5 * np.exp(-((cut - 1.1) / 0.22) ** 2))[..., None]; k = step(1.12, 0.98, cut); c = c * (1 - k)[..., None] + disc * k[..., None]; det = det * (1 - k) + 0.02 * fib * k
     prof = lathe([(0.0, -1.0), (0.45, -0.985), (0.80, -0.82), (0.97, -0.42), (1.0, 0.0), (0.95, 0.42), (0.78, 0.78), (0.48, 0.95), (0.0, 0.98)]); b0 = Body(prof(np.arcsin(np.clip(D[..., 1], -1, 1))) + 0.6 * blur(det, 5), PINE); b0.warp = lambda p: p + PINE_C
     h = 0.55 * det; blade_skin(c, h); parts = [b0.part(*latlong(36, (70, 55, 41, 28, 14, 0, -14, -28, -41, -54, -67)))] + blades(PINE_C + [0, PINE[1] * 0.93, 0])
     return dict(al=c, h=h, nm=512, parts=parts, body=b0, rough=0.58, half=[0.60, 1.05, 0.60], label=(0, -0.33, 0.76, 0.37), tagZ=0.40, stem=[0, 1.1, 0], source="Lassi Kaukonen Pineapple")
