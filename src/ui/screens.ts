@@ -288,10 +288,16 @@ export class Screens {
     this.swap(this.turn, on);
   }
 
-  showError(title: string, text: string, embedded: boolean) {
+  /** retry: قد يزول السبب بإعادة فتح الصفحة، كانقطاع الشبكة. */
+  showError(title: string, text: string, embedded: boolean, retry = false) {
     this.hideAll();
     this.error.replaceChildren(
-      el('div', { cls: 'panel small' }, el('h2', {}, title), el('p', {}, text), embedded && this.button('تابع الدرس', 'next', this.on.proceed, 'main')),
+      el('div', { cls: 'panel small' },
+        el('h2', {}, title),
+        el('p', {}, text),
+        retry && this.button('إعادة المحاولة', 'again', () => location.reload(), 'main'),
+        embedded && this.button('تابع الدرس', 'next', this.on.proceed, retry ? '' : 'main'),
+      ),
     );
     this.swap(this.error, true);
   }

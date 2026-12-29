@@ -3,6 +3,7 @@ import type { Object3D } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { THROWERS } from './config';
 import { App } from './app';
+import { Bridge } from './bridge/bridge';
 import { Loader } from './render/assets';
 import type { BasketData } from './render/basket';
 import type { FruitShape } from './render/fruit';
@@ -10,6 +11,7 @@ import { loadFonts } from './render/label';
 import type { ManData } from './render/rig';
 import { Stage } from './render/stage';
 import { World } from './render/world';
+import { el } from './ui/dom';
 import amiriUrl from './assets/fonts/amiri.woff2?url';
 import cairoUrl from './assets/fonts/cairo.woff2?url';
 import backdropUrl from './assets/scene/backdrop.webp?url';
@@ -21,13 +23,7 @@ const root = document.querySelector<HTMLElement>('#app')!;
 const ui = document.querySelector<HTMLElement>('#ui')!;
 
 async function start() {
-  let stage: Stage;
-  try {
-    stage = new Stage(document.querySelector<HTMLCanvasElement>('#stage')!);
-  } catch {
-    ui.innerHTML = '<div class="nogl"><h2>تعذر تشغيل الرسوم</h2><p>حدّث المتصفح، أو افتح اللعبة من متصفح آخر.</p></div>';
-    return;
-  }
+  const stage = new Stage(document.querySelector<HTMLCanvasElement>('#stage')!);
   const app = new App(stage, root, ui);
   // التنزيل ثم التجهيز، ولكل منهما نصيبه من النسبة
   const DOWNLOAD = 0.8;
@@ -72,8 +68,25 @@ async function start() {
     if (location.hash.startsWith('#test')) Object.assign(window, { ready: true, game: app });
   } catch (e) {
     console.error(e);
-    app.screens.showError('تعذر تحميل اللعبة', 'تحقق من الاتصال، ثم أعد فتح الصفحة.', app.bridge.embedded);
+    app.screens.showError('تعذر تحميل اللعبة', 'تحقق من الاتصال، ثم أعد المحاولة.', app.bridge.embedded, true);
   }
 }
 
-void start();
+/** جهاز لا تعمل عليه اللعبة: يعرف الطالب السبب، ويُبلَّغ الدرس ليفتح له غيرها. */
+function unsupported(e: unknown) {
+  console.error(e);
+  const bridge = new Bridge();
+  const text = 'حدّث المتصفح، أو افتح اللعبة من متصفح آخر.';
+  const next = bridge.embedded && el('button', { cls: 'btn main', type: 'button', onclick: () => bridge.proceed() }, 'تابع الدرس');
+  document.getElementById('loading')!.hidden = true;
+  ui.replaceChildren(el('section', { cls: 'screen error dim' }, el('div', { cls: 'panel small' }, el('h2', {}, 'تعذر تشغيل الرسوم'), el('p', {}, text), next)));
+  bridge.unplayable(`تعذر تشغيل الرسوم. ${text}`);
+}
+
+// إن لم يصل ملف الشكل فلا تُفتح اللعبة بدونه، ورسالة الخطأ عندها من index.html
+const page = document.documentElement.dataset;
+if (!page.unstyled) {
+  page.started = 'yes';
+  document.getElementById('stuck')!.hidden = true;
+  start().catch(unsupported);
+}

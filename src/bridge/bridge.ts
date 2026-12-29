@@ -118,6 +118,11 @@ export class Bridge {
     return m;
   }
 
+  /** اللعبة لا تعمل على هذا الجهاز، أياً كانت الأسئلة. */
+  unplayable(reason: string) {
+    this.send({ type: 'unplayable', reason, rejectedQuestions: [] });
+  }
+
   /** ضغط اللاعب «تابع الدرس». */
   proceed() {
     this.send({ type: 'continue' });

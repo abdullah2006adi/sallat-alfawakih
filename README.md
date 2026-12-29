@@ -90,6 +90,7 @@ npm run build
 | `node tools/input-check.mjs web` | الفأرة ولوحة المفاتيح واللمس |
 | `node tools/rounds.mjs web` | عشر جولات متتابعة مع قياس الذاكرة |
 | `node tools/rounds.mjs file 2` | جولتان على الملف الواحد مفتوحاً من القرص مباشرة |
+| `node tools/fail-check.mjs web` | ما يراه الطالب حين تنقطع الشبكة أو تعلق، أو على متصفح قديم، أو جهاز بلا رسم |
 | `node tools/load-check.mjs web` | زمن التحميل على ثلاث سرعات |
 | `node tools/perf.mjs` | معدل الإطارات |
 | `node tools/firefox-check.mjs web` | جولة كاملة في Firefox |

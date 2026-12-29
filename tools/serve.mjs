@@ -8,7 +8,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
-export function serve(port = 0) {
+/** hold(المسار) لفحص الأعطال: 'silent' لا يرسل شيئاً أبداً، و'half' يرسل نصف الملف ثم يصمت. */
+export function serve(port = 0, hold = () => '') {
   const server = createServer((req, res) => {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path.endsWith('/')) path += 'index.html';
@@ -17,9 +18,12 @@ export function serve(port = 0) {
     try {
       if (!file.startsWith(base + sep)) throw new Error('خارج المجلد');
       const { size } = statSync(file);
+      const how = hold(path);
+      if (how === 'silent') return;
       // الدرس المعزول نطاقه null، فلا تصله الملفات إلا بهذه الترويسة. GitHub Pages يرسلها دائماً
       res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'content-length': size, 'access-control-allow-origin': '*', 'cache-control': 'no-store' });
-      createReadStream(file).pipe(res);
+      if (how === 'half') createReadStream(file, { end: size >> 1 }).pipe(res, { end: false });
+      else createReadStream(file).pipe(res);
     } catch {
       res.writeHead(404).end();
     }

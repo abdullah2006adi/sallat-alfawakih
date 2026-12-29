@@ -23,8 +23,41 @@
       .loading p { margin: 0.55em 0 0; font-size: 1em; font-weight: 600; }
       .loading .f { opacity: 0; transform: translateY(-44px); transition: transform 0.5s cubic-bezier(0.34, 1.45, 0.5, 1), opacity 0.16s; }
       .loading .f.on { opacity: 1; transform: none; }
+      #stuck { text-align: center; }
+      #stuck button { margin-top: 0.9em; padding: 0.4em 1.5em; border: 1.5px solid #ffe3a0; border-radius: 99px; background: linear-gradient(#ffd778, #c47d1f); color: #3a2005; font: 800 1em Cairo, 'Segoe UI', Tahoma, sans-serif; }
       @media (prefers-reduced-motion: reduce) { .loading, .loading .f { transition: none; } }
     </style>
+    <script>
+      // ما يقع قبل أن يبدأ البرنامج، فلا يعالجه إلا هذا: ملف لم يصل، أو شبكة علقت، أو متصفح أقدم من أن يقرأه.
+      // لا يحكم إلا بعد اكتمال الصفحة، وعلى بدء البرنامج نفسه، فلا يمنع اللعبة خطأ من إضافة في المتصفح.
+      (function () {
+        var page = document.documentElement.dataset;
+        var lost = false;
+        function say(text, bar, retry) {
+          if (page.started) return;
+          var box = document.querySelector('#loading .box');
+          var note = document.getElementById('stuck');
+          box.querySelector('.track').hidden = box.querySelector('p').hidden = !bar;
+          note.querySelector('p').textContent = text;
+          note.querySelector('button').hidden = !retry;
+          note.hidden = false;
+        }
+        var slow = setTimeout(function () { say('الشبكة بطيئة.', true, true); }, 20000);
+        addEventListener('error', function (e) {
+          if (e.target === window) return;
+          lost = true;
+          if (e.target.rel === 'stylesheet' && e.target.getAttribute('href').indexOf('./assets/') === 0) page.unstyled = 'yes';
+        }, true);
+        addEventListener('load', function () {
+          clearTimeout(slow);
+          if (page.started) return;
+          if (lost) return say('تعذر تحميل اللعبة. تحقق من الاتصال، ثم أعد المحاولة.', false, true);
+          var old = 'هذا المتصفح قديم. حدّثه، أو افتح اللعبة من متصفح آخر.';
+          say(old, false, false);
+          if (parent !== window) parent.postMessage({ type: 'unplayable', reason: old, rejectedQuestions: [] }, '*');
+        });
+      })();
+    </script>
   </head>
   <body>
     <!-- أسئلة الصفحة حين تُفتح اللعبة وحدها. تُعدَّل هنا، وما يرسله الدرس يحل محلها. -->
@@ -88,6 +121,7 @@
           <h1 class="title" data-text="سلة الثمار">سلة الثمار</h1>
           <div class="track"><i></i></div>
           <p>تُجهَّز الثمار <span dir="ltr">0%</span></p>
+          <div id="stuck" hidden><p></p><button type="button" onclick="location.reload()">إعادة المحاولة</button></div>
         </div>
       </section>
     </div>

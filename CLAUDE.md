@@ -20,11 +20,12 @@ $env:Path='C:\pinokio\bin\miniforge;C:\pinokio\bin\miniforge\Library\bin;'+$env:
 | `node tools/bridge-check.mjs web` | الربط بالدرس في محاكاة المنصة. واستبدل `single` بـ `web` للملف الواحد |
 | `node tools/input-check.mjs web` | الفأرة ولوحة المفاتيح واللمس بأحداث حقيقية |
 | `node tools/rounds.mjs web 10` | جولات متتابعة مع قياس الذاكرة وانقطاع الرسم |
+| `node tools/fail-check.mjs web` | الأعطال: شبكة تنقطع أو تعلق، ومتصفح قديم، وجهاز بلا رسم |
 | `node tools/load-check.mjs web` | زمن التحميل على ثلاث سرعات |
 | `node tools/perf.mjs` | معدل الإطارات مع إبطاء المعالج |
 | `node tools/firefox-check.mjs web` | جولة كاملة في Firefox |
 
-الأدوات الست الأخيرة تفحص مجلد `release`، فابنِ أولاً، إلا `perf` فيحتاج إلى `npm run dev`. وكلها تفتح متصفحاً بلا نافذة بملف تعريف مؤقت.
+الأدوات السبع الأخيرة تفحص مجلد `release`، فابنِ أولاً، إلا `perf` فيحتاج إلى `npm run dev`. وكلها تفتح متصفحاً بلا نافذة بملف تعريف مؤقت.
 
 ## البنية
 
