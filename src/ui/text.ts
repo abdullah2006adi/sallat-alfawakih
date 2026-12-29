@@ -8,7 +8,6 @@ export function countOf(n: number, one: string, two: string, few: string, many: 
   return r >= 3 && r <= 10 ? `${n} ${few}` : `${n} ${many}`;
 }
 export const questionsOf = (n: number) => countOf(n, 'سؤال واحد', 'سؤالان', 'أسئلة', 'سؤالاً');
-export const secondsOf = (n: number) => countOf(n, 'ثانية واحدة', 'ثانيتان', 'ثوانٍ', 'ثانية');
 
 export function clock(seconds: number, pad = true): string {
   const s = Math.max(0, Math.ceil(seconds - 1e-9));

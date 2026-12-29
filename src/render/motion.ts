@@ -130,6 +130,3 @@ export const STYLES: Style[] = [
     free: { wind: [0.02, -0.24, 0.44], release: [0.15, -0.45, 0.05], follow: [0.2, -0.55, -0.08] },
   },
 ];
-
-/** حركات صغيرة يرد بها الرجال على الالتقاط: بلا ضحك ولا سخرية. */
-export const REACTION = { good: 0.95, wrong: 0.9 };

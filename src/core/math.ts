@@ -12,7 +12,6 @@ export const smooth = (t: number) => {
   return t * t * (3 - 2 * t);
 };
 export const rad = (d: number) => (d * Math.PI) / 180;
-export const deg = (r: number) => (r * 180) / Math.PI;
 
 /** مولّد عشوائي ببذرة ثابتة: يجعل الجولة قابلة للإعادة في الاختبارات. */
 export class Rng {
