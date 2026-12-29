@@ -415,6 +415,10 @@ input[type='range']::-moz-range-thumb {
   margin-inline-start: 0.6em;
   color: #c9b88c;
 }
+.works .from {
+  display: block;
+  margin-inline-start: 1.2em;
+}
 
 /* النتيجة */
 .panel.wide {

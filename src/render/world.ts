@@ -75,11 +75,11 @@ export class World {
     this.labels = new Labels(stage.renderer);
     this.kit = new FruitKit(assets.fruits.gltf, assets.fruits.shapes, this.labels, Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()));
     this.men = assets.men.map((m, i) => new Man(i, m.model, m.data));
-    for (const m of assets.men) stage.lightFigure(m.model, 0.95);
+    for (const m of assets.men) stage.lightFigure(m.model, 0.76);
     this.stock = new Stock(this.kit);
     this.stock.decorate();
     this.basket = new BasketView(assets.basket.gltf, assets.basket.data, this.kit);
-    stage.lightFigure(this.basket.model, 0.8);
+    stage.lightFigure(this.basket.model, 0.75);
     this.restBasket = new Basket(stage.view);
     scene.add(this.backdrop.group, this.blobs.mesh, this.stock.group, this.basket.group, this.fx.mesh, ...this.men.map((m) => m.group));
   }
@@ -105,6 +105,7 @@ export class World {
     this.update(null, 1, 0);
     this.fx.good({ x: 0, y: 1, z: -1.5 }, this.basket.group, 0.3, 0.24);
     this.fx.update(0.05);
+    for (const cls of [0, 1] as const) this.labels.word('الثمار', cls); // أول كلمة أبطأ من غيرها، لأن الخط يُفتح عندها
     // الخامات واحدة واحدة، فرفعها هو أطول ما في التجهيز
     const textures = new Set<THREE.Texture>();
     stage.scene.traverse((o) => {

@@ -244,7 +244,29 @@ export class Screens {
     this.credits.replaceChildren(
       el('div', { cls: 'panel' },
         el('h2', {}, 'المصادر'),
-        el('div', { cls: 'lines works', 'data-scroll': true }, ...CREDITS.map((g) => el('div', {}, el('h3', {}, g.title), ...g.items.map((c) => el('p', {}, el('bdi', {}, c.name), c.by && ' — ', c.by && el('bdi', {}, c.by), c.license && el('small', {}, el('bdi', { dir: 'ltr' }, c.license)), c.note && el('small', {}, c.note)))))),
+        el(
+          'div',
+          { cls: 'lines works', 'data-scroll': true },
+          ...CREDITS.map((g) =>
+            el(
+              'div',
+              {},
+              el('h3', {}, g.title),
+              ...g.items.map((c) =>
+                el(
+                  'p',
+                  {},
+                  el('bdi', {}, c.name),
+                  c.by && ' — ',
+                  c.by && el('bdi', {}, c.by),
+                  c.license && el('small', {}, el('bdi', { dir: 'ltr' }, c.license)),
+                  c.from && el('small', { cls: 'from' }, 'من أعمال ', ...c.from.flatMap((n, k) => [k > 0 && '، ', el('bdi', {}, n)])),
+                ),
+              ),
+              g.link && el('small', { cls: 'from' }, 'نص الرخصة: ', el('bdi', {}, g.link)),
+            ),
+          ),
+        ),
         this.button('رجوع', 'next', () => this.swap(this.credits, false), 'main'),
       ),
     );

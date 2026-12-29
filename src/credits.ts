@@ -4,12 +4,13 @@ export interface Credit {
   name: string;
   by?: string;
   license?: string;
-  note?: string;
+  /** أصحاب الأعمال التي جُمع منها هذا العمل. */
+  from?: string[];
 }
 
 const CC = 'CC BY 4.0';
 
-export const CREDITS: { title: string; items: Credit[] }[] = [
+export const CREDITS: { title: string; items: Credit[]; link?: string }[] = [
   {
     title: 'مجسمات من Sketchfab، عُدِّلت للعبة',
     items: [
@@ -19,8 +20,9 @@ export const CREDITS: { title: string; items: Credit[] }[] = [
       { name: 'Mango', by: 'STUDIO DUCKBILL', license: CC },
       { name: 'Cantaloupe', by: 'ramus.kaulitzke', license: CC },
       { name: 'Apple', by: 'Eydeet', license: CC },
-      { name: 'Fruit Pack', by: 'Meerschaum Digital', license: CC, note: 'من أعمال mjkzz وMoshe Caine وImagineer وSTUDIO DUCKBILL وtanophotogrammetry وnash808 وYu وSmallpoly' },
+      { name: 'Fruit Pack', by: 'Meerschaum Digital', license: CC, from: ['mjkzz', 'Moshe Caine', 'Imagineer', 'STUDIO DUCKBILL', 'tanophotogrammetry', 'nash808', 'Yu', 'Smallpoly'] },
     ],
+    link: 'creativecommons.org/licenses/by/4.0',
   },
   {
     title: 'مجسمات من Poly Haven',

@@ -57,7 +57,9 @@ if (uFade > 0.0) {
 // الكلمة تلتف مع سطح الثمرة: بين الإسقاط المستوي والزاوية
 float bend = mix(vLocal.x, atan(vLocal.x, max(vLocal.z, 0.02)), 0.4 * (1.0 - uCard));
 vec2 at = vec2(bend - uBox.x, vLocal.y - uBox.y) / uBox.zw * 0.5 + 0.5;
-vec2 ink = texture2D(uWord, vec2(at.x, 1.0 - at.y)).rg; // الصف الأول من الخامة أعلى الكلمة
+vec2 on = vec2(at.x, 1.0 - at.y); // الصف الأول من الخامة أعلى الكلمة
+vec2 ink = texture2D(uWord, on).rg;
+ink.g = max(ink.g, 0.6 * smoothstep(0.0, 0.5, textureLod(uWord, on, 2.6).g)); // هالة تفصل الكلمة عن نقوش الثمرة
 vec4 word = vec4(mix(uEdge, uFill, clamp(ink.r / max(ink.g, 0.004), 0.0, 1.0)), mix(ink.g, ink.r, uCard));
 word.a *= uLabel * step(0.02, vLocal.z) * step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0);
 diffuseColor.rgb = mix(diffuseColor.rgb, word.rgb * 0.6, word.a);`;

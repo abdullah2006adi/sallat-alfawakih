@@ -34,7 +34,7 @@ export function shadeInBowl(s: THREE.WebGLProgramParametersWithUniforms, inside:
   vec3 ao = mix(low, vec3(0.65, 0.72, 0.84) * (1.0 - 0.12 * deep) * (1.0 - 0.45 * under), inBowl);
   float key = max(0.0, dot(normal, normalize((viewMatrix * vec4(uBowlKey, 0.0)).xyz)));
   // لون الخوص خارج السلة كما قيس في الصورة المرجعية: أقرب إلى القش منه إلى البرتقالي
-  vec3 tone = mix(${outside > 0 ? 'vec3(0.88, 1.07, 1.24)' : 'vec3(1.0)'}, vec3(1.0), within);
+  vec3 tone = mix(${outside > 0 ? 'vec3(0.79, 0.95, 1.1)' : 'vec3(1.0)'}, vec3(1.0), within);
   reflectedLight.indirectDiffuse *= tone;
   reflectedLight.directDiffuse *= lit * tone;
   reflectedLight.directDiffuse += BRDF_Lambert(diffuseColor.rgb) * vec3(1.0, 0.9, 0.78) * 3.35 * key * open * within;

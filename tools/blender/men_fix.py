@@ -170,7 +170,7 @@ gain[:, 1] *= f
 gain[:, 2] *= f
 gain[:, 2] *= 1 + m * (np.clip(gb / 1.11, 0.8, 1) - 1)
 # سمرة الشمس كما في صورة المرجع (قيم خطية محوّلة إلى sRGB)
-tan = np.array({"youth": (1.0, 0.75, 0.60), "farmer": (1.0, 1.0, 1.0), "elder": (1.0, 0.78, 0.68)}[name]) ** (1 / 2.25)
+tan = np.array({"youth": (1.0, 0.84, 0.70), "farmer": (1.0, 1.02, 1.10), "elder": (0.90, 0.75, 0.68)}[name]) ** (1 / 2.25)
 gain *= 1 + m[:, None] * (tan - 1)
 if name == "farmer":  # جبهته أفتح من المرجع قليلاً
     gain *= (1 - 0.075 * m * smoothstep(0.918, 0.938, y) * smoothstep(-0.01, 0.02, z))[:, None]
@@ -184,7 +184,7 @@ for _ in range(2):
     gain = 0.5 * gain + 0.5 * (A @ gain) / deg_all[:, None]
 
 
-# ---------- القماش: ألوانه في صورة المرجع باهتة أفتح. الضرب يحفظ نسيج القماش، والتشبع يُخفَّض في الخبز ----------
+# ---------- القماش: مضبوط بقياس متوسط كل ثوب في لقطة اللعبة على نظيره في صورة المرجع. الضرب يحفظ النسيج، والتشبع يُخفَّض في الخبز ----------
 def patch(mask):
     """حدود القماش ناعمة، وتُضم إليه الثقوب الصغيرة من طياته الداكنة."""
     m = mask.astype(float)
@@ -211,9 +211,9 @@ else:
     shirt = patch(olive)
     pants = patch((rg < 1.30) & (y > 0.115) & (y < 0.45) & ~arms & (lum < 0.5)) * (1 - shirt)
 CLOTH = {  # (ضرب، تشبع) للقميص أو الصدرية، ثم للسروال
-    "youth": ((1.12, 1.12, 1.12), 0.60, (1.05, 1.0, 0.95), 1.0),
-    "farmer": ((1.205, 1.195, 1.15), 1.0, (1.05, 1.0, 0.95), 1.0),
-    "elder": ((0.88, 0.905, 0.935), 0.88, (1.01, 1.0, 1.0), 1.0),
+    "youth": ((0.965, 0.99, 1.01), 0.60, (0.915, 0.89, 0.885), 1.0),
+    "farmer": ((1.205, 1.15, 1.06), 1.0, (0.975, 0.93, 0.90), 1.0),
+    "elder": ((0.79, 0.80, 0.765), 0.88, (0.87, 0.86, 0.875), 1.0),
 }[name]
 gain *= 1 + shirt[:, None] * (np.array(CLOTH[0]) - 1)
 gain *= 1 + pants[:, None] * (np.array(CLOTH[2]) - 1)
@@ -248,6 +248,11 @@ soft_edge = fabric.copy()
 for _ in range(4):
     soft_edge = 0.5 * soft_edge + 0.5 * (A @ soft_edge) / deg_all
 lift = 1 + np.minimum(soft_edge, 1)[:, None] * (lift - 1)
+if name == "farmer":  # قميصه الأبيض مع كميه
+    linen = patch((ratios(raw)[0] < 1.22) & (raw.mean(1) > 0.40) & (y > 0.38) & (y < 0.862))
+    linen = np.maximum(linen, np.minimum(soft_edge, 1)) * (1 - np.clip(m, 0, 1)) * (1 - shirt)
+    gain *= 1 + linen[:, None] * (np.array([0.86, 0.89, 0.95]) - 1)
+    print("    linen", int((linen > 0.5).sum()))
 print("    sleeve lift", int((lift.mean(1) > 1.3).sum()), "of", int(fabric.sum()), "goal", np.round(goal * 255), "max", lift.max(0).round(2))
 gain *= lift
 col = col * gain

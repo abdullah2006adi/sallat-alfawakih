@@ -26,7 +26,9 @@ function radiance(x: number, y: number, z: number, key: number): number[] {
   c = mix(c, mix([0.2, 0.36, 0.68], [0.5, 0.52, 0.56], warm), step(0.05, 0.8, y));
   // الشجرة فوق الرجال تحجب بعض السماء
   if (y > 0.25) c = mix(c, [0.1, 0.13, 0.05], 0.55 * step(0.25, 0.75, y) * step(0.5, -0.4, z));
-  const ground = mix([0.13, 0.14, 0.05], [0.27, 0.23, 0.09], step(-0.6, 0.8, s));
+  let ground = mix([0.13, 0.14, 0.05], [0.27, 0.23, 0.09], step(-0.6, 0.8, s));
+  // ما يرتد إلى الرجال من العشب المشمس أمامهم، فلا يسودّ باطن الكم حين تُرفع الذراع
+  if (key) ground = mix(ground, [0.46, 0.4, 0.27], 0.75 * step(-0.5, 0.6, z));
   c = mix(c, ground, step(0.03, -0.06, y));
   const glow = Math.pow(Math.max(0, s), 40) * 5 + Math.pow(Math.max(0, s), 6) * 0.9;
   if (y > -0.05) c = [c[0] + glow, c[1] + glow * 0.8, c[2] + glow * 0.5];

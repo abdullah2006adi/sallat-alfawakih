@@ -42,16 +42,20 @@ function fit(ctx: CanvasRenderingContext2D, text: string, w: number, h: number):
   return two.size > one.size * 1.12 ? two : one;
 }
 
-function draw(text: string, aspect: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const ctx = c.getContext('2d', { alpha: false, willReadFrequently: true })!;
+const sheets: CanvasRenderingContext2D[] = [];
+
+/** يرسم الكلمة ويعيد قناتيها وحدهما، فرفعهما أسرع من رفع اللوحة كلها. */
+function draw(text: string, cls: LabelClass): { rg: Uint8Array<ArrayBuffer>; w: number } {
+  const w = Math.round(H * ASPECT[cls]);
+  if (!sheets[cls]) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = H;
+    sheets[cls] = c.getContext('2d', { alpha: false, willReadFrequently: true })!;
+  }
+  const ctx = sheets[cls];
   ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, W, H);
-  // تُكتب الكلمة مضغوطة أفقياً إلى أبعاد الخامة، ثم يعيدها سطح الثمرة إلى نسبتها الصحيحة
-  const w = H * aspect;
-  ctx.scale(W / w, 1);
+  ctx.fillRect(0, 0, w, H);
   const f = fit(ctx, text, w, H);
   ctx.font = font(f.size);
   ctx.textAlign = 'center';
@@ -62,15 +66,16 @@ function draw(text: string, aspect: number): HTMLCanvasElement {
   const each = (paint: (line: string, y: number) => void) =>
     // منتصف الحرف العربي أعلى قليلاً من منتصف السطر الطباعي
     f.lines.forEach((line, i) => paint(line, H / 2 + (i - (f.lines.length - 1) / 2) * step + f.size * 0.25));
-  // حدّان فوق بعضهما: خارجي خفيف يفصل الكلمة عن نقوش الثمرة، ثم الحد الأصلي
+  // حد واحد هنا، أما الهالة الخفيفة حوله فتُؤخذ في برنامج الثمرة من الخامة المصغرة: رسمها هنا كان أبطأ أربع مرات
+  ctx.strokeStyle = '#0f0';
+  ctx.lineWidth = f.size * 0.17;
+  each((line, y) => ctx.strokeText(line, w / 2, y));
   ctx.fillStyle = '#ff0';
-  for (const [wide, dark] of [[0.27, '#004200'], [0.225, '#008a00'], [0.17, '#00ff00']] as const) {
-    ctx.strokeStyle = dark;
-    ctx.lineWidth = f.size * wide;
-    each((line, y) => ctx.strokeText(line, w / 2, y));
-  }
   each((line, y) => ctx.fillText(line, w / 2, y));
-  return c;
+  const rgba = new Uint32Array(ctx.getImageData(0, 0, w, H).data.buffer);
+  const rg = new Uint16Array(rgba.length);
+  for (let i = 0; i < rgba.length; i++) rg[i] = rgba[i]; // النصف الأدنى من كل بكسل هو الأحمر والأخضر
+  return { rg: new Uint8Array(rg.buffer), w };
 }
 
 /** لون الحد: من لون الثمرة نفسها بعد تعتيمه، لا أسود صريح. */
@@ -81,12 +86,12 @@ export function edgeColor(hex: string): THREE.Color {
   return c.setHSL(hsl.h, Math.min(0.75, hsl.s), 0.1, THREE.SRGBColorSpace);
 }
 
-const KEEP = 44; // كلمات سؤالين بشكليها، وكل خامة نحو ثلث ميغابايت
+const KEEP = 44; // كلمات سؤالين بشكليها، وكل خامة نحو ثلث ميجابايت
 const GAP = 5; // إطارات بين كلمة وأخرى عند التحضير
 
 /** خامات الكلمات: تُحضَّر متفرقةً وقت قراءة السؤال، فلا يتعثر الرمي ولا تمتلئ الذاكرة. */
 export class Labels {
-  private readonly cache = new Map<string, THREE.CanvasTexture>();
+  private readonly cache = new Map<string, THREE.DataTexture>();
   private queue: [string, LabelClass][] = [];
   private wait = 0;
   constructor(private readonly renderer: THREE.WebGLRenderer) {}
@@ -105,13 +110,13 @@ export class Labels {
       t.dispose();
       this.cache.delete(oldest);
     }
-    const t = new THREE.CanvasTexture(draw(text, ASPECT[cls]));
-    t.colorSpace = THREE.NoColorSpace;
-    // قناتان تكفيان، والقلب الرأسي في رسم الثمرة. فيخف الرفع والذاكرة إلى النصف
-    t.format = THREE.RGFormat;
-    t.flipY = false;
+    const { rg, w } = draw(text, cls);
+    const t = new THREE.DataTexture(rg, w, H, THREE.RGFormat);
     t.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    t.magFilter = THREE.LinearFilter;
     t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
     this.renderer.initTexture(t); // تُرفع إلى البطاقة الآن لا لحظة الرمي
     this.cache.set(key, t);
     return t;
