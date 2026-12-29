@@ -24,7 +24,6 @@ interface Particle {
   sway: number;
   alpha: number;
   color: [number, number, number];
-  follow: THREE.Object3D | null; // ملتصقة بالسلة
 }
 
 const GOLD: [number, number, number][] = [
@@ -150,7 +149,7 @@ export class Fx {
 
   private add(o: Partial<Particle> & { kind: number; p: THREE.Vector3; size: number; life: number }) {
     if (this.list.length >= this.max) return;
-    this.list.push({ v: new THREE.Vector3(), age: 0, grow: 0, rot: 0, spin: 0, flip: 0, gravity: 0, drag: 1.5, sway: 0, alpha: 1, color: pick(GOLD), follow: null, ...o });
+    this.list.push({ v: new THREE.Vector3(), age: 0, grow: 0, rot: 0, spin: 0, flip: 0, gravity: 0, drag: 1.5, sway: 0, alpha: 1, color: pick(GOLD), ...o });
   }
 
   private count(n: number) {
@@ -160,7 +159,6 @@ export class Fx {
   /** الالتقاط الصحيح: لمعان ذهبي يصعد من الفوهة وأوراق خضراء. */
   good(at: V3, basket: THREE.Object3D, a: number, b: number) {
     const c = new THREE.Vector3(at.x, at.y, at.z);
-    this.add({ kind: GLOW, p: new THREE.Vector3(0, -0.02, 0), size: a * 1.25, life: 0.55, alpha: 0.55, color: GOLD[0], follow: basket });
     for (let i = 0; i < this.count(26); i++) {
       const t = Math.random() * Math.PI * 2;
       const p = new THREE.Vector3(Math.cos(t) * a * rnd(0.7, 1), rnd(-0.01, 0.03), Math.sin(t) * b * rnd(0.7, 1)).applyMatrix4(basket.matrixWorld);
@@ -257,11 +255,10 @@ export class Fx {
       if (q.sway) q.p.x += Math.sin(q.age * 2.6 + q.life * 9) * q.sway * dt;
       q.rot += q.spin * dt;
       const t = q.age / q.life;
-      const w = q.follow ? v1.copy(q.p).applyMatrix4(q.follow.matrixWorld) : q.p;
       const j = n * 4;
-      pos[j] = w.x;
-      pos[j + 1] = w.y;
-      pos[j + 2] = w.z;
+      pos[j] = q.p.x;
+      pos[j + 1] = q.p.y;
+      pos[j + 2] = q.p.z;
       pos[j + 3] = q.size * (1 + q.grow * t) * (q.kind === STAR ? 0.55 + 0.45 * Math.sin(t * Math.PI) + 0.12 * Math.sin(q.age * 31) : 1);
       look[j] = q.rot;
       look[j + 1] = q.kind;

@@ -208,6 +208,7 @@ export class World {
         if (e.correct) {
           this.toPile(l, f);
           this.basket.bump(1);
+          this.basket.shine();
           this.fx.good(sim.basket.pos, this.basket.group, mouthA, mouthB);
           man.reaction('good', this.time + 0.12);
         } else {

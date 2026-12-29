@@ -199,6 +199,7 @@ export class BasketView {
   private kick = 0; // هزة الالتقاط إلى أسفل
   private kickV = 0;
   private shrink = 0;
+  private glow = 1; // عمر وهج الالتقاط الصحيح بالثانية
   private started = false;
 
   constructor(gltf: GLTF, private readonly data: BasketData, kit: FruitKit) {
@@ -265,6 +266,11 @@ export class BasketView {
     this.kickV -= 0.55 * force;
   }
 
+  /** وهج ذهبي من داخل السلة عند الالتقاط الصحيح. */
+  shine() {
+    this.glow = 0;
+  }
+
   /** انكماش سريع عند الالتقاط الخاطئ. */
   flinch() {
     this.shrink = 1;
@@ -272,6 +278,7 @@ export class BasketView {
 
   reset() {
     this.pile.clear();
+    this.glow = 1;
     this.started = false;
   }
 
@@ -305,6 +312,8 @@ export class BasketView {
     this.kickV += (-this.kick * 420 - this.kickV * 24) * dt;
     this.kick += this.kickV * dt;
     this.shrink = Math.max(0, this.shrink - dt / 0.3);
+    this.glow += dt;
+    bowl.uBowlGlow.value = smooth(this.glow / 0.07) * (1 - smooth((this.glow - 0.12) / 0.5));
 
     // الفوهة مائلة نحو اللاعب، ويتغير ميلها مع ارتفاع السلة حتى يبقى جوفها ظاهراً
     const below = Math.atan2(CAMERA.height - pos.y, -pos.z);

@@ -311,6 +311,16 @@ input:focus-visible {
   touch-action: pan-y;
   scrollbar-width: thin;
   scrollbar-color: #a88d5c transparent;
+  --up: 0px;
+  --down: 0px;
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--up), #000 calc(100% - var(--down)), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--up), #000 calc(100% - var(--down)), transparent);
+}
+.more-up {
+  --up: calc(26px * var(--u));
+}
+.more-down {
+  --down: calc(38px * var(--u));
 }
 .line {
   display: flex;
@@ -502,17 +512,17 @@ input[type='range']::-moz-range-thumb {
 .list {
   flex: 1;
   min-width: 0;
-  max-height: calc(300px * var(--u));
+  max-height: max(calc(300px * var(--u)), 64vh);
   align-self: center;
   display: flex;
   flex-direction: column;
-  gap: calc(8px * var(--u));
+  gap: calc(7px * var(--u));
   overflow-y: auto;
   list-style: none;
   padding-inline: calc(4px * var(--u)) !important;
 }
 .list li {
-  padding: calc(8px * var(--u)) calc(12px * var(--u));
+  padding: calc(6.5px * var(--u)) calc(12px * var(--u));
   border-radius: calc(11px * var(--u));
   background: rgba(255, 240, 200, 0.07);
 }

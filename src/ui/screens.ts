@@ -59,6 +59,7 @@ export class Screens {
 
   private swap(s: HTMLElement, on: boolean) {
     s.hidden = !on;
+    if (on) s.querySelectorAll<HTMLElement>('[data-scroll]').forEach(fadeEdges);
   }
 
   progress(f: number) {
@@ -294,4 +295,14 @@ export class Screens {
     );
     this.swap(this.error, true);
   }
+}
+
+/** يتلاشى طرف القائمة ما دام وراءه مزيد، فيعرف اللاعب أنها تُمرَّر. */
+function fadeEdges(list: HTMLElement) {
+  const look = () => {
+    list.classList.toggle('more-up', list.scrollTop > 4);
+    list.classList.toggle('more-down', list.scrollTop + list.clientHeight < list.scrollHeight - 4);
+  };
+  list.addEventListener('scroll', look, { passive: true });
+  new ResizeObserver(look).observe(list);
 }

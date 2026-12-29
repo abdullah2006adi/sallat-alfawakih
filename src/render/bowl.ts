@@ -13,6 +13,7 @@ export const bowl = {
   uBowlSize: { value: new THREE.Vector4(0.28, 0.22, 0.21, -1) }, // نصفا الفوهة، والعمق، وارتفاع الثمار المتجمعة
   uBowlFruit: { value: Array.from({ length: BASKET.pileMax }, () => new THREE.Vector4(0, 0, 0, 0.01)) }, // ما تجمع في السلة كراتٍ: الموضع ونصف القطر
   uBowlCount: { value: 0 },
+  uBowlGlow: { value: 0 }, // وهج الالتقاط الصحيح من 0 إلى 1
 };
 
 /** inside تعبير بلغة الرسم من 0 إلى 1: هل السطح داخل السلة. outside تعتيم الوجه الخارجي كلما هبط، وهو للخوص وحده. */
@@ -32,6 +33,7 @@ uniform vec3 uBowlKey;
 uniform vec4 uBowlSize;
 uniform vec4 uBowlFruit[${BASKET.pileMax}];
 uniform int uBowlCount;
+uniform float uBowlGlow;
 varying vec3 vBowl;
 varying vec3 vBowlN;`,
     )
@@ -75,6 +77,10 @@ varying vec3 vBowlN;`,
   // ما يرتد داخل السلة يأتي من كل جهة، فلا يُحسب من اتجاه الجدار وحده
   vec3 even = diffuseColor.rgb * vec3(0.226, 0.26, 0.325) * shade;
   reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, even, 0.8 * within);
+  // ضوء ذهبي من وسط الجوف، فيلف الخوص والثمار معاً بلا حافة
+  vec3 core = vec3(0.0, -0.05, 0.0001) - vBowl;
+  float gold = uBowlGlow * inBowl * smoothstep(0.06, 0.0, vBowl.y) * (0.4 + 0.6 * max(0.0, dot(normalize(vBowlN), normalize(core)))) / (1.0 + 26.0 * dot(core, core));
+  reflectedLight.indirectDiffuse += (diffuseColor.rgb * 1.3 + 0.03) * vec3(1.0, 0.76, 0.34) * gold;
 }`,
     );
 }

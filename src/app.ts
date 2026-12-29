@@ -128,8 +128,9 @@ export class App {
 
   /** يبني وصف الشاشة: منه مدى السلة، ومواضع الواجهة التي تتجنبها الثمار. */
   fit() {
-    const w = Math.max(1, this.root.clientWidth);
-    const h = Math.max(1, this.root.clientHeight);
+    // إطار أخفاه الدرس مقاسه صفر، فيُجهَّز المشهد بمقاس صغير إلى أن يظهر
+    const w = Math.max(320, this.root.clientWidth);
+    const h = Math.max(180, this.root.clientHeight);
     const touch = this.input.kind === 'touch';
     const safe = this.insets;
     this.lines = this.lesson.questions.length ? this.hud.linesFor(this.lesson.questions.map((q) => q.text), w, h, safe) : 1;
