@@ -97,7 +97,7 @@ describe('حسابات الصوت', () => {
 
 it('اللعبة تكتمل بلا صوت حيث لا يوجد Web Audio', async () => {
   const a = new GameAudio();
-  await a.load(() => Promise.reject(new Error('لا شبكة')));
+  await a.load(() => Promise.reject(new Error('لا شبكة')), ['sfx', 'ambience', 'rhythm']);
   a.unlock();
   a.startAmbience();
   a.setRhythm(true);

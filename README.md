@@ -2,7 +2,7 @@
 
 لعبة تعليمية لأسئلة التصنيف، تعمل في المتصفح داخل الدرس. ثلاثة مزارعين يرمون ثماراً كُتبت عليها إجابات، والطالب يلتقط بسلته الصحيح منها ويتجنب الخاطئ. الجولة من دقيقة إلى ثلاث.
 
-![لقطة من اللعب](Docs/shots/gate4/desktop-good.jpg)
+![لقطة من اللعب](Docs/shots/final/desktop-good.jpg)
 
 ## التشغيل
 
@@ -86,11 +86,15 @@ npm run build
 | `npm test` | كل الاختبارات الآلية |
 | `npm run build` | النسختان في `release` |
 | `npm run shots` | لقطات من اللعب الفعلي |
-| `node tools/bridge-check.mjs web` | اختبار الربط بالدرس في المتصفح |
+| `node tools/bridge-check.mjs web` | الربط بالدرس في محاكاة المنصة |
+| `node tools/input-check.mjs web` | الفأرة ولوحة المفاتيح واللمس |
 | `node tools/rounds.mjs web` | عشر جولات متتابعة مع قياس الذاكرة |
-| `node tools/perf.mjs` | قياس الأداء |
+| `node tools/rounds.mjs file 2` | جولتان على الملف الواحد مفتوحاً من القرص مباشرة |
+| `node tools/load-check.mjs web` | زمن التحميل على ثلاث سرعات |
+| `node tools/perf.mjs` | معدل الإطارات |
+| `node tools/firefox-check.mjs web` | جولة كاملة في Firefox |
 
-أدوات الاختبار الثلاث الأخيرة واللقطات تستعمل Chrome المثبت على الجهاز بملف تعريف مؤقت.
+الأوامر من `bridge-check` إلى آخر الجدول تفحص مجلد `release`، فابنِ قبلها، إلا `perf` فيقيس ما يعمل على `npm run dev`. وهي واللقطات تفتح متصفح الجهاز بلا نافذة وبملف تعريف مؤقت، فلا تمس حساباتك. ونتائج آخر تشغيل في [`Docs/TESTING.md`](Docs/TESTING.md).
 
 ## البنية
 

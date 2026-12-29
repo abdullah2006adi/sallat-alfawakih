@@ -42,6 +42,7 @@ type Track = 'sfx' | Bed;
 
 const SOUNDS: Record<SfxName, Sound> = index.sounds;
 const LOOPS: Record<Bed, LoopMeta> = index;
+const URLS: Record<Track, string> = { sfx: sfxUrl, ambience: ambienceUrl, rhythm: rhythmUrl };
 
 const MIX = {
   voices: 16, // أقصى عدد للمؤثرات معاً
@@ -69,13 +70,13 @@ export class GameAudio {
   private paused = false;
   private touched = -Infinity;
 
-  /** يفك الضغط قبل أول لمسة. ما تعذر تحميله يبقى صامتاً وتكتمل اللعبة بدونه. */
-  async load(get: (url: string) => Promise<ArrayBuffer>): Promise<void> {
+  /** ما تعذر تحميله يبقى صامتاً وتكتمل اللعبة بدونه، والحلقة التي تتأخر تبدأ حين تصل. */
+  async load(get: (url: string) => Promise<ArrayBuffer>, tracks: Track[]): Promise<void> {
     if (typeof OfflineAudioContext === 'undefined') return;
     const decoder = new OfflineAudioContext(1, 1, 48000);
-    const read = async (track: Track, url: string) => {
+    const read = async (track: Track) => {
       try {
-        const b = await decoder.decodeAudioData(await get(url));
+        const b = await decoder.decodeAudioData(await get(URLS[track]));
         const rate = b.sampleRate;
         if (track === 'sfx') this.shift = markerAt(b.getChannelData(0), rate) - index.sync;
         else {
@@ -88,7 +89,7 @@ export class GameAudio {
         console.warn(`تعذر تحميل الصوت: ${track}`, e);
       }
     };
-    await Promise.all([read('sfx', sfxUrl), read('ambience', ambienceUrl), read('rhythm', rhythmUrl)]);
+    await Promise.all(tracks.map(read));
   }
 
   /** داخل أول لمسة من اللاعب، ولا يضر تكراره. إنشاء السياق هنا هو ما يقبله سفاري وغيره. */

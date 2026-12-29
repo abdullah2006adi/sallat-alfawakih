@@ -16,6 +16,7 @@
 | Python | 3.12.10، وللمشروع بيئة مستقلة في `D:\UnrealProjects\FruitBasket_Tools\venv` |
 | Blender | 4.5.10، في `D:\UnrealProjects\StreetCrossing_Tools\blender` (يُستعمل ولا يُعدَّل) |
 | Chrome | 159، والإضافة متصلة |
+| Firefox | 162.0.2، يُستعمل للفحص وحده بملف تعريف مؤقت |
 
 الأدوات الثلاث الأولى ليست في مسار النظام، فتُضاف في كل أمر:
 

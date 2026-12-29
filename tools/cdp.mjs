@@ -16,6 +16,14 @@ export async function launch(extra = []) {
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--hide-scrollbars',
     '--use-angle=d3d11', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', ...extra, 'about:blank',
   ], { stdio: 'ignore' });
+  // إن توقفت الأداة بخطأ قبل close، فلا يبقى متصفح يعمل ولا ملف تعريف مؤقت
+  const abandon = () => {
+    proc.kill();
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch {}
+  };
+  process.once('exit', abandon);
   const portFile = join(dir, 'DevToolsActivePort');
   for (let i = 0; i < 400 && !existsSync(portFile); i++) await sleep(100);
   const [port] = readFileSync(portFile, 'utf8').split('\n');
@@ -29,9 +37,8 @@ export async function launch(extra = []) {
       proc.kill();
     }
     await sleep(600);
-    try {
-      rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    } catch {}
+    process.off('exit', abandon);
+    abandon();
   };
   return { newPage: () => openPage(port), close };
 }
@@ -61,7 +68,15 @@ async function openPage(port) {
     else if (m.method === 'Runtime.exceptionThrown') logs.push(`[exception] ${m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text}`);
     else if (m.method === 'Log.entryAdded') logs.push(`[${m.params.entry.level}] ${m.params.entry.text} ${m.params.entry.url ?? ''}`);
   };
-  const send = (method, params = {}) => new Promise((r, j) => (wait.set(++id, [r, j]), ws.send(JSON.stringify({ id, method, params }))));
+  /** كل أمر له مهلة، فلا تبقى الأداة معلقة إن تعطلت الصفحة، كأن تنفد ذاكرة بطاقة الرسم. */
+  const send = (method, params = {}) =>
+    new Promise((r, j) => {
+      const n = ++id;
+      const t = setTimeout(() => (wait.delete(n), j(new Error(`لم يُجب المتصفح خلال 3 دقائق: ${method}\n${logs.slice(-12).join('\n')}`))), 180000);
+      const end = (f) => (x) => (clearTimeout(t), f(x));
+      wait.set(n, [end(r), end(j)]);
+      ws.send(JSON.stringify({ id: n, method, params }));
+    });
   for (const d of ['Page', 'Runtime', 'Log', 'Network']) await send(`${d}.enable`);
   const page = {
     send,

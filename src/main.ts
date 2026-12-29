@@ -48,7 +48,7 @@ async function start() {
       model('basket', 1600),
       model('fruits', 1600),
       ...THROWERS.map((t) => model(t.id, 1200)),
-      app.audio.load((url) => loader.bytes(url, 290)),
+      app.audio.load((url) => loader.bytes(url, 300), ['sfx']),
       fonts,
     ]);
     const menData = data['./assets/models/men.json'] as Record<string, ManData>;
@@ -65,6 +65,8 @@ async function start() {
     await world.warm((f) => app.screens.progress(DOWNLOAD + f * (0.98 - DOWNLOAD)));
     await app.hud.warm();
     app.screens.progress(1);
+    // شاشة البداية لا تحتاج إلى الأجواء والإيقاع، فيكتمل تحميلهما بعد ظهورها
+    void app.audio.load(new Loader(() => {}).bytes, ['ambience', 'rhythm']);
     await app.open(world);
     // للاختبار واللقطات فقط: يُفتح الرابط بـ #test
     if (location.hash.startsWith('#test')) Object.assign(window, { ready: true, game: app });
