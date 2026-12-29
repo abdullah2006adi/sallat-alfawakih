@@ -7,6 +7,9 @@ import { join } from 'node:path';
 const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(existsSync);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** يحل محل إمساك الفأرة في كل صفحة تُفتح هنا، حتى لا تعلق الفأرة الحقيقية. */
+const FAKE_LOCK = readFileSync(new URL('fake-lock.js', import.meta.url), 'utf8');
+
 /** يبقي الإطارات المعزولة في عملية الصفحة نفسها، فيمكن فحص ما بداخلها. */
 export const ONE_PROCESS = ['--disable-site-isolation-trials', '--disable-features=IsolateSandboxedIframes,IsolateOrigins,site-per-process'];
 
@@ -40,10 +43,11 @@ export async function launch(extra = []) {
     process.off('exit', abandon);
     abandon();
   };
-  return { newPage: () => openPage(port), close };
+  return { newPage: (o) => openPage(port, o), close };
 }
 
-async function openPage(port) {
+/** realLock: إمساك المتصفح نفسه بلا بديل. لا يُستعمل إلا حيث يرفضه المتصفح، كإطار معزول بلا إذن. */
+async function openPage(port, { realLock = false } = {}) {
   const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
   const ws = new WebSocket(t.webSocketDebuggerUrl);
   await new Promise((r, j) => ((ws.onopen = r), (ws.onerror = j)));
@@ -78,6 +82,7 @@ async function openPage(port) {
       ws.send(JSON.stringify({ id: n, method, params }));
     });
   for (const d of ['Page', 'Runtime', 'Log', 'Network']) await send(`${d}.enable`);
+  if (!realLock) await send('Page.addScriptToEvaluateOnNewDocument', { source: FAKE_LOCK });
   const page = {
     send,
     logs,
@@ -125,6 +130,10 @@ async function openPage(port) {
       await page.mouse('mouseMoved', x, y);
       await page.mouse('mousePressed', x, y, 'left', 1);
       await page.mouse('mouseReleased', x, y, 'left', 0);
+    },
+    /** ضغطة مفتاح كاملة. */
+    async key(code, key = code, windowsVirtualKeyCode = 27) {
+      for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode });
     },
     touch: (type, points) => send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], i) => ({ x, y, id: i })) }),
     close: () => send('Page.close').catch(() => {}),

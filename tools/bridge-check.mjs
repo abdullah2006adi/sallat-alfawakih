@@ -18,8 +18,8 @@ const check = (name, ok, extra = '') => {
 };
 
 /** يفتح المحاكاة بأسئلة معينة، وينتظر حالة اللعبة المطلوبة. */
-async function open(lesson, mode) {
-  const p = await b.newPage();
+async function open(lesson, mode, o) {
+  const p = await b.newPage(o);
   await p.size(1180, 760, 1, false);
   await p.goto(`${server.url}/dev/platform.html#game=${encodeURIComponent(game)}${lesson ? `&lesson=${encodeURIComponent(JSON.stringify(lesson))}` : ''}`);
   const g = (x) => p.inFrame([0, 0], x);
@@ -31,7 +31,8 @@ async function open(lesson, mode) {
 }
 
 {
-  const { p, g, lesson } = await open(null, 'start');
+  // إمساك المتصفح نفسه لا بديله: إطار الدرس في المنصة لا يأذن به، فيرفضه المتصفح قبل أن يبلغ الفأرة
+  const { p, g, lesson } = await open(null, 'start', { realLock: true });
   check('الدرس معزول بلا نطاق ولا تخزين', (await lesson('origin')) === 'null' && (await g('origin')) === 'null');
   check('أُعلنت الجاهزية أولاً', (await lesson('log[0]?.type')) === 'ready');
   check('وصل المستوى من الدرس فاختفى اختياره', await g('game.lesson.level === "easy" && !document.querySelector(".levels")'));
@@ -40,6 +41,8 @@ async function open(lesson, mode) {
   await g('game.settings.seen = true; [...document.querySelectorAll(".btn.main")].find((x) => x.offsetParent).click()');
   await sleep(300);
   check('زر البدء يبدأ الجولة', (await g('game.mode')) === 'round');
+  const blocked = p.logs.filter((x) => /Blocked pointer lock/.test(x));
+  check('إطار بلا إذن: يُرفض إمساك الفأرة مرة واحدة، ويبقى السهم مخفياً', blocked.length === 1 && !(await g('game.input.grips')) && (await g('getComputedStyle(document.querySelector("#stage")).cursor')) === 'none', blocked.join('\n'));
   await g('bot.play("right")');
   await g('bot.when((s) => s.points > 0, false)');
   if (process.argv[3]) await p.shot(process.argv[3]);
@@ -53,7 +56,7 @@ async function open(lesson, mode) {
   await g('[...document.querySelectorAll(".result .btn")].find((x) => x.textContent.includes("تابع الدرس")).click()');
   await sleep(200);
   check('زر متابعة الدرس يصل', (await lesson('log.at(-1).type')) === 'continue');
-  check('بلا أخطاء في المتصفح', !p.logs.some((x) => /exception|\[error\]/.test(x)), p.logs.join('\n'));
+  check('بلا أخطاء أخرى في المتصفح', !p.logs.some((x) => /exception|\[error\]/.test(x) && !/Blocked pointer lock/.test(x)), p.logs.join('\n'));
   await p.close();
 }
 {

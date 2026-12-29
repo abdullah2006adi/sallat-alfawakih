@@ -80,6 +80,7 @@ export class Hud {
   calm = false;
 
   constructor() {
+    this.pause.append(el('kbd', { cls: 'key', dir: 'ltr' }, 'Esc'));
     this.frame.setAttribute('class', 'frame');
     const defs = document.createElementNS(NS, 'defs');
     defs.innerHTML = '<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8c193"/><stop offset=".5" stop-color="#a88d5c"/><stop offset="1" stop-color="#c7ad7b"/></linearGradient><linearGradient id="lit"><stop offset="0" stop-color="#b1965f"/><stop offset=".34" stop-color="#b79c68"/><stop offset=".5" stop-color="#fff0c6"/><stop offset=".66" stop-color="#b79c68"/><stop offset="1" stop-color="#b1965f"/></linearGradient><radialGradient id="glint"><stop offset="0" stop-color="#ffe6a8" stop-opacity=".62"/><stop offset=".45" stop-color="#ffd98c" stop-opacity=".2"/><stop offset="1" stop-color="#ffd98c" stop-opacity="0"/></radialGradient><clipPath id="hudclip"></clipPath>';
@@ -141,6 +142,8 @@ export class Hud {
     put(this.progress, bar.x + pad, bar.y, l.ends - pad * 0.5, bar.h, l.small);
     put(this.text, bar.x + l.ends, bar.y, bar.w - 2 * l.ends, bar.h, this.size);
     put(this.pause, l.pause.x, l.pause.y, l.pause.w, l.pause.h, l.pause.h);
+    this.pause.style.setProperty('--x', `${l.pause.x}px`);
+    this.pause.style.setProperty('--y', `${l.pause.y}px`);
     this.root.style.setProperty('--u', String(clamp(Math.min(w / 844, h / 390), 0.8, 2.2)));
     return l;
   }

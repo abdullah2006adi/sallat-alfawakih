@@ -1,5 +1,6 @@
 // يشغّل نسخة النشر في Firefox بلا نافذة وبلا صوت، بملف تعريف مؤقت خاص به، ويلعب جولة كاملة ويلتقط صوراً.
 // محركه غير محرك Chrome، فما ينجح فيهما معاً لا يعتمد على خصائص متصفح واحد.
+// وفيه يُجرَّب إمساك الفأرة نفسه لا بديله: بلا نافذة لا يصل أثره إلى فأرة الجهاز.
 // node tools/firefox-check.mjs [web|single] [مجلد اللقطات]
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -74,7 +75,10 @@ const check = (name, ok) => {
 try {
   const { capabilities } = await send('session.new', { capabilities: {} });
   await send('session.subscribe', { events: ['log.entryAdded'] });
-  const context = (await send('browsingContext.getTree')).contexts[0].context;
+  // النافذة الأولى لا تأخذ التركيز بلا شاشة، ولا تُمسك الفأرة بلا تركيز. والتي تُفتح بعدها تأخذه
+  const first = (await send('browsingContext.getTree')).contexts[0].context;
+  const { context } = await send('browsingContext.create', { type: 'window' });
+  await send('browsingContext.close', { context: first });
   await send('browsingContext.setViewport', { context, viewport: { width: 1280, height: 720 }, devicePixelRatio: 1 });
   const run = async (expression) => {
     const r = await send('script.evaluate', { expression, target: { context }, awaitPromise: true, userActivation: true });
@@ -104,6 +108,31 @@ try {
   await sleep(900);
   await shot('start');
   check('الخط العربي للعبة محمَّل', await run('document.fonts.check("700 20px Cairo", "سلة")'));
+
+  const act = (type, id, actions, o = {}) => send('input.performActions', { context, actions: [{ type, id, actions, ...o }] });
+  let at = [0, 0];
+  const point = (...actions) => act('pointer', 'mouse', actions, { parameters: { pointerType: 'mouse' } });
+  const press = async (label) => {
+    at = JSON.parse(await run(`(() => { const r = [...document.querySelectorAll('button')].find((x) => x.offsetParent && x.textContent.includes(${JSON.stringify(label)})).getBoundingClientRect(); return JSON.stringify([Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)]); })()`));
+    await point({ type: 'pointerMove', x: at[0], y: at[1], duration: 60 }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 });
+  };
+  await run('game.settings.seen = true');
+  await press('ابدأ');
+  await until('document.pointerLockElement?.id === "stage"', 5000);
+  check('ضغطة البداية تمسك الفأرة', true);
+  const x = await run('game.sim.basket.sx.x');
+  await point({ type: 'pointerMove', x: at[0] - 260, y: at[1], duration: 200 });
+  await sleep(250);
+  check('والسلة تتحرك بمقدار حركتها', (await run('game.sim.basket.sx.x')) < x - 0.2);
+  await act('key', 'keys', [{ type: 'keyDown', value: '\uE00C' }, { type: 'keyUp', value: '\uE00C' }]);
+  await sleep(250);
+  check('ومفتاح Esc يفلتها ويوقف اللعبة', await run('!document.pointerLockElement && game.paused && !game.resumeAt'));
+  await press('متابعة');
+  await until('document.pointerLockElement && !game.paused', 8000);
+  await run('game.pause()');
+  await sleep(250);
+  check('والمتابعة تمسكها، والإيقاف يفلتها', await run('!document.pointerLockElement'));
+
   await run(readFileSync(join(root, 'tools', 'player.js'), 'utf8'));
   await run('game.play("medium", 34); bot.play("right")');
   await moment('flight', 's.flights.some((f) => f.state === "flying" && (s.time - f.t0) / f.arc.T > 0.6)');

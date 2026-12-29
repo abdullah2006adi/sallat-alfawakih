@@ -159,16 +159,48 @@
 .hud .round-btn::before {
   content: '';
   position: absolute;
-  inset: -1em -0.3em -0.3em -1em;
+  inset: calc(-4px - var(--y)) -0.3em -0.3em calc(-4px - var(--x));
+}
+/* وزر تخطي الشرح إلى زاويته، والفأرة ممسوكة فقط: على الجوال مكان الإبهام */
+.held .guide .skip::before {
+  content: '';
+  position: absolute;
+  inset: calc(-10px * var(--u)) calc(-10px * var(--u)) calc(-18px * var(--u)) calc(-20px * var(--u));
+}
+/* الفأرة ممسوكة فلا سهم على الزر، ولا يعرف المتصفح أنها فوقه. hot تضعها اللعبة نفسها */
+.playing .round-btn.hot,
+.playing .skip.hot {
+  border-color: #ffe9b0;
+  background: #a8741f;
+  color: #fff6dc;
+  transform: scale(1.12);
 }
 @media (hover: hover) {
-  .playing .round-btn:hover,
-  .playing .skip:hover {
+  .playing:not(.held) .round-btn:hover,
+  .playing:not(.held) .skip:hover {
     border-color: #ffe9b0;
     background: #a8741f;
     color: #fff6dc;
     transform: scale(1.12);
   }
+}
+/* المفتاح الذي يوقف اللعبة ويعيد السهم، ما دامت الفأرة ممسوكة */
+.hud .key {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 64%);
+  padding: 0.08em 0.5em 0.14em;
+  border: max(1px, 0.08em) solid #b89c67;
+  border-bottom-width: max(2px, 0.18em);
+  border-radius: 0.34em;
+  background: #20261a;
+  color: #f3e3bd;
+  font: 700 0.25em / 1.25 Cairo, 'Segoe UI', sans-serif;
+}
+.held .hud .key {
+  display: block;
 }
 .hud .round-btn svg {
   width: 56%;

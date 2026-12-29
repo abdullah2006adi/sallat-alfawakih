@@ -19,6 +19,8 @@
     if (type === 'pointerdown' || type === 'pointerup') init.button = touch ? 0 : 2;
     init.buttons = down || type === 'pointerdown' ? (touch ? 1 : 2) : 0;
     if (type === 'pointerup') init.buttons = 0;
+    // الفأرة ممسوكة: يصل مقدار حركتها لا موضعها
+    if (document.pointerLockElement && type === 'pointermove') Object.assign(init, { movementX: (p.x - g.input.sx) * r.width, movementY: (p.y - g.input.sy) * r.height });
     (type === 'pointerdown' ? canvas : document).dispatchEvent(new PointerEvent(type, init));
   };
   const hold = (on) => {

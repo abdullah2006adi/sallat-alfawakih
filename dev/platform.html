@@ -1,5 +1,6 @@
 <!doctype html>
-<!-- محاكاة المنصة: صفحة المنصة، ثم درس معزول داخلها بـ srcdoc، ثم اللعبة داخل الدرس. للتجربة المحلية، ويستعملها tools/bridge-check.mjs -->
+<!-- محاكاة المنصة: صفحة المنصة، ثم درس معزول داخلها بـ srcdoc، ثم اللعبة داخل الدرس. للتجربة المحلية، ويستعملها tools/bridge-check.mjs
+     خصائص إطار الدرس منقولة من إطار plFrame في المنصة. وبإضافة &lock إلى العنوان يُضاف إليها إذن إمساك الفأرة -->
 <html lang="ar" dir="rtl">
   <head>
     <meta charset="utf-8" />
@@ -25,7 +26,7 @@
         </head>
         <body>
           <p>درس تجريبي: صنّف ثم تابع</p>
-          <iframe id="basket" src="GAME_URL" allow="autoplay; fullscreen"></iframe>
+          <iframe id="basket" src="GAME_URL" allow="autoplay; fullscreen; screen-wake-lock"></iframe>
           <p id="state">بانتظار اللعبة</p>
           <script>
             const LESSON = JSON.parse('LESSON_JSON');
@@ -46,9 +47,10 @@
         </body>
       </html>
     </template>
-    <iframe id="platform" sandbox="allow-scripts"></iframe>
+    <iframe id="platform" sandbox="allow-scripts allow-popups allow-forms allow-modals allow-popups-to-escape-sandbox allow-orientation-lock" allow="autoplay; fullscreen; clipboard-write; screen-wake-lock"></iframe>
     <script>
       const q = new URLSearchParams(location.hash.slice(1));
+      if (q.has('lock')) document.getElementById('platform').sandbox.add('allow-pointer-lock');
       const lesson = q.get('lesson') ? JSON.parse(q.get('lesson')) : {
         type: 'start',
         level: 'easy',

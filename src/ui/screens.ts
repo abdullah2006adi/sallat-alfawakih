@@ -152,17 +152,20 @@ export class Screens {
     tip?.querySelector('.icon')?.replaceWith(icon('check', 'icon'));
   }
 
-  showPause() {
+  /** focus: زر المتابعة محدد، فيكفي مفتاح الإدخال. */
+  showPause(guide = false, focus = false) {
+    const go = this.button('متابعة', 'play', this.on.resume, 'main');
     this.paused.replaceChildren(
       el('div', { cls: 'panel small' },
         el('h2', {}, 'توقفت اللعبة'),
-        this.button('متابعة', 'play', this.on.resume, 'main'),
-        this.button('إعادة الجولة', 'again', this.on.replay),
+        go,
+        guide ? this.button('تخطي الشرح', 'next', this.on.skipLesson) : this.button('إعادة الجولة', 'again', this.on.replay),
         this.button('الإعدادات', 'gear', () => this.showSettings()),
-        this.button('إنهاء الجولة', 'stop', this.on.quit, 'ghost'),
+        !guide && this.button('إنهاء الجولة', 'stop', this.on.quit, 'ghost'),
       ),
     );
     this.swap(this.paused, true);
+    if (focus && document.hasFocus()) go.focus({ preventScroll: true });
   }
 
   hidePause() {

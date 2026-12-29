@@ -76,13 +76,17 @@ export class App {
   frames = 0;
 
   constructor(readonly stage: Stage, private readonly root: HTMLElement, ui: HTMLElement) {
-    this.input = new Input(root, stage.canvas, stage);
+    this.input = new Input(root, stage.canvas, stage, () => {
+      const { sx, sy } = this.world.restBasket;
+      return this.sim?.input ?? this.world.free ?? { x: sx.x, y: sy.x };
+    });
     this.screens = new Screens(
       {
-        start: (level) => this.begin(level),
-        skipLesson: () => this.endGuide(),
-        resume: () => this.resume(),
-        replay: () => this.play(this.sim?.level ?? this.settings.level),
+        // كل زر يبدأ اللعب أو يعود إليه يمسك الفأرة
+        start: (level) => (this.begin(level), this.input.grab()),
+        skipLesson: () => (this.endGuide(), this.input.grab()),
+        resume: () => (this.resume(), this.input.grab()),
+        replay: () => (this.play(this.sim?.level ?? this.settings.level), this.input.grab()),
         quit: () => this.quit(),
         proceed: () => this.bridge.proceed(),
         settings: () => this.applySettings(),
@@ -99,13 +103,15 @@ export class App {
       if (this.mode !== 'loading') this.home();
     };
     this.input.onGesture = () => this.wakeAudio();
+    this.input.onLost = () => this.pause();
     document.addEventListener('click', () => this.wakeAudio(), true);
     this.hud.pause.addEventListener('click', () => this.pause());
     addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || this.screens.back()) return;
-      if (this.mode === 'round') this.paused ? this.resume() : this.pause();
-      else if (this.mode === 'guide') this.endGuide();
+      if (e.key !== 'Escape' || e.repeat || this.screens.back() || this.input.justLost) return;
+      if (this.running) this.pause();
+      else if (!this.input.grips) this.resume(); // المتصفح لا يمسك الفأرة بهذا المفتاح، فصاحبها يعود بزر «متابعة»
     });
+    addEventListener('blur', () => this.input.kind === 'mouse' && this.pause()); // ضغط خارج اللعبة، كأن يضغط على شاشة أخرى
     document.addEventListener('visibilitychange', () => document.hidden && this.pause());
     addEventListener('pagehide', () => this.pause());
     addEventListener('resize', () => this.fit());
@@ -158,10 +164,14 @@ export class App {
     if (save) saveSettings(s);
   }
 
-  /** السهم يغيب من أول الجولة، والشرح منها، ولا يعود إلا حين تتوقف: إيقاف مؤقت أو نتيجة. وفي عد العودة يغيب ثانيةً. */
+  /** في الشرح أو الجولة، ولم يوقفها اللاعب. وعد العودة منها. */
+  private get running(): boolean {
+    return (this.mode === 'guide' || this.mode === 'round') && (!this.paused || this.resumeAt > 0);
+  }
+
+  /** الفأرة ممسوكة داخل اللعبة ولا سهم لها من أول الشرح إلى آخر الجولة، ولا تُترك إلا حين تتوقف: إيقاف مؤقت أو نتيجة. */
   private get playing(): boolean {
-    if (this.rotate) return false;
-    return this.mode === 'guide' || (this.mode === 'round' && (!this.paused || this.resumeAt > 0));
+    return this.running && !this.rotate;
   }
 
   /** المشهد جاهز: تبدأ الحلقة، وتُنتظر أسئلة الدرس إن كانت اللعبة داخله، ثم تظهر شاشة البداية. */
@@ -277,19 +287,24 @@ export class App {
     this.audio.setRhythm(this.settings.rhythmOn);
   }
 
+  /** يوقف الشرح أو الجولة، ومنها عد العودة. */
   pause() {
-    if (this.mode !== 'round' || this.paused || this.sim?.phase === 'end') return;
+    if (!this.running || this.sim?.phase === 'end') return;
     this.paused = true;
     this.resumeAt = 0;
+    // مفتاح الإدخال يتابع. ومن يمد السلة بمفتاح المسافة لحظة الإيقاف يضغط به الزر حين يتركه، فلا يُحدَّد له
+    const keys = this.input.kind === 'mouse' && !this.input.held;
     this.input.release();
+    this.mouse();
     this.audio.setRhythm(false);
-    this.screens.showPause();
+    this.screens.showPause(this.mode === 'guide', keys);
   }
 
-  /** عودة بعد عد قصير، حتى يستعد اللاعب. */
+  /** عودة بعد عد قصير، حتى يستعد اللاعب. أما الشرح فيكمل فوراً. */
   private resume() {
     if (!this.paused) return;
     this.screens.hidePause();
+    if (this.mode === 'guide') return void (this.paused = false);
     this.resumeAt = performance.now() + 1500;
     this.resumeShown = 9;
   }
@@ -389,13 +404,22 @@ export class App {
 
   // ---------- الحلقة ----------
 
+  /** تُترك الفأرة ويظهر سهمها حالما تتوقف اللعبة. تُستدعى كل إطار، ومع الإيقاف نفسه: على جهاز بطيء قد يتأخر الإطار التالي. */
+  private mouse() {
+    const { input, playing } = this;
+    const { classList } = document.documentElement;
+    input.keep(playing);
+    classList.toggle('playing', playing);
+    classList.toggle('held', input.locked);
+  }
+
   private frame(now: number) {
     const ms = now - this.last;
     this.last = now;
     const dt = clamp(ms / 1000, 0, 0.1);
     const { sim, world, input } = this;
     this.frames++;
-    document.documentElement.classList.toggle('playing', this.playing);
+    this.mouse();
 
     if (this.resumeAt && !this.rotate) {
       const left = Math.ceil((this.resumeAt - now) / 500);

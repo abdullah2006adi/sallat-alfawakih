@@ -1,5 +1,5 @@
 // وصف الشاشة والكاميرا للمنطق: يُستعمل لضبط مدى السلة وللتحقق من بقاء كل ثمرة ظاهرة.
-import { BASKET, CAMERA, FRUIT } from '../config';
+import { BASKET, CAMERA, CONTROL, FRUIT } from '../config';
 import { clamp, rad, type V3 } from './math';
 
 /** مستطيل بنسب الشاشة: 0 يسار/أعلى، و1 يمين/أسفل. */
@@ -100,6 +100,15 @@ export class View {
     const dz = Math.sin(yaw) * h + Math.cos(yaw) * z1;
     const t = this.catchZ / dz;
     return { x: this.camX(yaw) + dx * t, y: CAMERA.height + y1 * t };
+  }
+
+  /** ما يحرك السلة من الشاشة بنسبها. الفأرة الممسوكة لا سهم لها، فيقف موضعها الخفي عند هذه الحدود. */
+  pointerBox(yaw = 0, pitchAdd = 0): Rect {
+    const mid = (this.yTop + this.yBottom) / 2;
+    const half = ((this.yTop - this.yBottom) / 2) * CONTROL.mousePast;
+    const side = this.xMax * CONTROL.mousePast;
+    const at = (x: number, y: number) => this.project({ x, y, z: this.catchZ }, yaw, pitchAdd);
+    return { l: clamp(at(-side, mid).x, 0, 1), t: clamp(at(0, mid + half).y, 0, 1), r: clamp(at(side, mid).x, 0, 1), b: clamp(at(0, mid - half).y, 0, 1) };
   }
 
   /** ميل الكاميرا جانباً مع التفاتها، فيظهر عمق المشهد. */
