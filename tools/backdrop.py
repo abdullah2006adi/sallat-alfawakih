@@ -13,7 +13,7 @@ import sys
 import cv2
 import numpy as np
 
-from quilt import Canvas
+from quilt import Canvas, _cut
 
 SRC, OUT = sys.argv[1], sys.argv[2]
 PREVIEW = sys.argv[sys.argv.index("--preview") + 1] if "--preview" in sys.argv else None
@@ -151,7 +151,7 @@ mirror = cv2.copyMakeBorder(im, et, eb, el, er, cv2.BORDER_REFLECT_101)
 sky_m = cv2.copyMakeBorder(cv2.erode(sky, np.ones((9, 9))), et, eb, el, er, cv2.BORDER_REFLECT_101)
 row = np.arange(FH)[:, None]
 use = ~inside & (sky_m > 0.75) & (row < et + H * 0.3)
-# طرفا التاج عند أعلى الصورة: القلب فيهما أسلم من قطعة لا يتصل غصنها بما تحتها
+# طرفا التاج عند أعلى الصورة يُقلبان مؤقتاً، وتحل مكانهما قطع مختارة بعد المد
 col = (np.arange(FW)[None] - el) / W
 use |= ~inside & (row < et) & ((col < 0.165) | (col > 0.862))
 canvas.im[use] = mirror[use]
@@ -190,6 +190,31 @@ for cx, cy, rad_ in ((828, 381, 23), (764, 463, 23)):
     sx_, sy_ = cx * W / 2720, cy * H / 1530
     canvas.hole(sx_, sy_, rad_)
     canvas.patch(int(sx_ + el) - 40, int(sy_ + et) - 40, 80, 80, rows=(H * 0.12, H * 0.36), cols=(W * 0.16, W * 0.46), ok=fruitless, slack=1.0, tight=True)
+# طرفا التاج: قطعة من حافة التاج نفسها، يُقص حدها بين الأوراق وتُسوَّى سماؤها بما حولها.
+# والقلب هنا يصنع ورقاً متناظراً كالمرآة، يراه اللاعب في الشاشات العالية كلما مال إلى الطرف.
+JOIN, SIDE = 64, 90
+for x0, w_, ux, uy in ((int(W * 0.03), int(W * 0.18), 41, 34), (int(W * 0.81), int(W * 0.17), 2258, 30)):
+    h_ = et + JOIN
+    at = np.s_[0:h_, el + x0 : el + x0 + w_]
+    piece = im[uy : uy + h_, ux : ux + w_].astype(np.float32)
+    old = canvas.im[at].astype(np.float32)
+    clear = sky[uy : uy + h_, ux : ux + w_]
+    both = ((clear > 0.95) & (sky_m[at] > 0.95)).astype(np.float32)[..., None]
+    shift = cv2.GaussianBlur((old - piece) * both, (0, 0), 45) / np.maximum(cv2.GaussianBlur(np.dstack([both] * 3), (0, 0), 45), 1e-3)
+    piece += shift * cv2.GaussianBlur(clear, (0, 0), 1.2)[..., None]
+    err = ((piece - old) ** 2).sum(-1)
+    take = np.ones((h_, w_), np.float32)
+    take[et:] *= np.arange(JOIN)[:, None] < _cut(err[et:].T)[None]
+    if x0 < W / 2:  # الحد الداخلي عن يمين القطعة اليسرى، وعن يسار اليمنى
+        take[:, w_ - SIDE :] *= np.arange(SIDE)[None] < _cut(err[:, w_ - SIDE :])[:, None]
+    else:
+        take[:, :SIDE] *= np.arange(SIDE)[None] > _cut(err[:, :SIDE])[:, None]
+    soft = cv2.GaussianBlur(take, (0, 0), 1.5)
+    soft *= 1 - cv2.erode(both[..., 0], np.ones((15, 15)))  # السماء الصافية من الجهتين تبقى كما هي
+    canvas.im[at] = np.clip(old * (1 - soft[..., None]) + piece * soft[..., None] + 0.5, 0, 255).astype(np.uint8)
+    yy_, xx_ = np.mgrid[0:h_, 0:w_].astype(np.float32)
+    canvas.sx[at] = np.where(soft > 0.5, ux + xx_, canvas.sx[at])
+    canvas.sy[at] = np.where(soft > 0.5, uy + yy_, canvas.sy[at])
 assert canvas.known.min() == 255
 extend = canvas.sample
 full = canvas.im
