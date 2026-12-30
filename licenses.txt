@@ -1,0 +1,39 @@
+سلة الثمار: رخص ما استُعمل فيها من أعمال الآخرين
+Third-party works used in this game
+
+3D models, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), modified for this game:
+  Watermelon, by Lassi Kaukonen: https://sketchfab.com/3d-models/294b5774d94141358a7b6b1708860dde
+  Pineapple, by Lassi Kaukonen: https://sketchfab.com/3d-models/3debe241ac7e401aa36ae944daa1708e
+  Pears in a Basket, by Lassi Kaukonen: https://sketchfab.com/3d-models/df99c4f106bd4176ad467848994b7b8c
+  Mango, by STUDIO DUCKBILL: https://sketchfab.com/3d-models/ef55eaf1a8ef4c168ffb0560145cb229
+  Cantaloupe Melon, by ramus.kaulitzke: https://sketchfab.com/3d-models/15f8ceaf052b4152b765f84610c0054c
+  Apple, by Eydeet: https://sketchfab.com/3d-models/790093f476a04e49a6873e820bca04c5
+  Game Ready Fruit Asset Pack, by Meerschaum Digital: https://sketchfab.com/3d-models/105da0b01b414fceb2feac631b0f64e8
+    based on CC BY works by mjkzz, Moshe Caine, Imagineer, STUDIO DUCKBILL, tanophotogrammetry, nash808, Yu and Smallpoly
+
+3D models, CC0, from Poly Haven (https://polyhaven.com):
+  Food Apple 01 and Food Pomegranate 01, by Oliver Harries. Lemon, by Kuutti Siitonen. Bananas, by Alexander Shulha.
+
+Sounds, CC0:
+  Versilian Community Sample Library, by Versilian Studios LLC: https://github.com/sgossner/VCSL
+  BigSoundBank, by Joseph SARDIN: https://bigsoundbank.com
+  Voice Clip Pack - Male Adventurer RPG, by Brandon Song: https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg
+  Male Grunt/Yelling sounds, by HaelDB: https://opengameart.org/content/male-gruntyelling-sounds
+  15 vocal male strain/hurt/pain/jump sounds, by qubodup: https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds
+
+Fonts, SIL Open Font License 1.1 (https://openfontlicense.org), subset for this game:
+  Cairo. Copyright The Cairo Project Authors (https://github.com/Gue3bara/Cairo)
+  Amiri. Copyright The Amiri Project Authors (https://github.com/aliftype/amiri)
+
+three.js, MIT License. Copyright (c) 2010-2026 three.js authors (https://threejs.org)
+meshoptimizer decoder, MIT License. Copyright (c) 2016-2026 Arseny Kapoulkine (https://github.com/zeux/meshoptimizer)
+
+MIT License: Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to
+whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this
+permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS
+IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
