@@ -50,7 +50,7 @@ export class Screens {
   }
 
   private title(): HTMLElement {
-    return el('h1', { cls: 'title', 'data-text': 'سلة الثمار' }, 'سلة الثمار');
+    return el('h1', { cls: 'title', 'data-text': 'سلة الفواكه' }, 'سلة الفواكه');
   }
 
   private button(label: string, name: keyof typeof ICON | null, run: () => void, cls = ''): HTMLElement {

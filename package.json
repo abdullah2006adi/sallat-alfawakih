@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "سلة الثمار: لعبة تعليمية لأسئلة التصنيف، تعمل في المتصفح داخل دروس منصة استعداد",
+  "description": "سلة الفواكه: لعبة تعليمية لأسئلة التصنيف، تعمل في المتصفح داخل دروس منصة استعداد",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5199 --strictPort",
     "check": "tsc --noEmit",
