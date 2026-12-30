@@ -1,7 +1,8 @@
 // يبني نسختي النشر:
 //   release/web     ملفات منفصلة، تُرفع على خادم
 //   release/single  ملف index.html واحد فيه كل شيء، يعمل بفتحه مباشرة
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+// وينسخ الأولى إلى play، وهو المجلد الذي يفتحه رابط GitHub Pages من فرع main.
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
@@ -10,7 +11,13 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const release = join(root, 'release');
 const LIMIT = 15 * 1024 * 1024; // حد القسم 18 من المواصفات
 const target = ['es2022', 'safari16', 'chrome107'];
-const base = { root, base: './', logLevel: 'warn', configFile: false };
+// سطر النقل إلى play للصفحة المصدرية وحدها، فلو بقي في المبنية لدارت على نفسها
+const sourceOnly = { name: 'source-only', transformIndexHtml: { order: 'pre', handler: (page) => {
+  const cut = page.replace(/\s*<script data-source-only>.*?<\/script>/, '');
+  if (cut === page) throw new Error('لم يوجد سطر النقل في index.html');
+  return cut;
+} } };
+const base = { root, base: './', logLevel: 'warn', configFile: false, plugins: [sourceOnly] };
 
 rmSync(release, { recursive: true, force: true });
 await build({ ...base, build: { target, assetsInlineLimit: 0, modulePreload: false, chunkSizeWarningLimit: 2000, outDir: join(release, 'web') } });
@@ -33,6 +40,9 @@ once(/<head>/, () => `<head>\n    <!--\n${readFileSync(join(root, 'public', 'lic
 if (/(src|href)="\.\/assets/.test(html)) throw new Error('بقي في الملف الواحد رابط إلى ملف خارجي');
 mkdirSync(join(release, 'single'), { recursive: true });
 writeFileSync(join(release, 'single', 'index.html'), html);
+
+rmSync(join(root, 'play'), { recursive: true, force: true });
+cpSync(join(release, 'web'), join(root, 'play'), { recursive: true });
 
 const list = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? list(join(dir, e.name)) : [join(dir, e.name)]));
 const mb = (n) => `${(n / 1024 / 1024).toFixed(2)} م.ب`;
