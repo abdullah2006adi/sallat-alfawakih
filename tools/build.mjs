@@ -22,7 +22,14 @@ const base = { root, base: './', logLevel: 'warn', configFile: false, plugins: [
 rmSync(release, { recursive: true, force: true });
 await build({ ...base, build: { target, assetsInlineLimit: 0, modulePreload: false, chunkSizeWarningLimit: 2000, outDir: join(release, 'web') } });
 
-const out = await build({ ...base, publicDir: false, build: { target, write: false, assetsInlineLimit: () => true, cssCodeSplit: false, modulePreload: false, chunkSizeWarningLimit: 20000, reportCompressedSize: false } });
+// الملف الواحد لا يصحبه ملف آخر، فأيقونته الصغيرة تُكتب فيه وتُحذف الكبيرتان
+const inlineIcon = { name: 'inline-icon', transformIndexHtml: { order: 'pre', handler: (page) => {
+  const cut = page.replace(/\s*<link rel="(?:icon"[^>]*icon-192|apple-touch-icon"[^>]*icon-180)\.png" \/>/g, '')
+    .replace('/icon-64.png', () => `data:image/png;base64,${readFileSync(join(root, 'public', 'icon-64.png')).toString('base64')}`);
+  if (/icon-\d+\.png/.test(cut) || !cut.includes('data:image/png')) throw new Error('لم تدخل الأيقونة في الملف الواحد');
+  return cut;
+} } };
+const out = await build({ ...base, plugins: [...base.plugins, inlineIcon], publicDir: false, build: { target, write: false, assetsInlineLimit: () => true, cssCodeSplit: false, modulePreload: false, chunkSizeWarningLimit: 20000, reportCompressedSize: false } });
 const files = (Array.isArray(out) ? out : [out]).flatMap((o) => o.output);
 const chunks = files.filter((f) => f.type === 'chunk');
 if (chunks.length !== 1) throw new Error(`المتوقع ملف برمجي واحد، والناتج ${chunks.length}`);

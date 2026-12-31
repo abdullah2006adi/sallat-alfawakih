@@ -9,6 +9,7 @@
 | الملف | المصدر | الحقوق |
 |---|---|---|
 | `Reference/01-gameplay.jpeg` إلى `04-characters-basket.jpeg` | من صاحب المشروع | ملكه |
+| `Reference/05-icon.webp`، ومنها `public/icon-*.png` | ولّدها صاحب المشروع في Gemini وأرسلها في 31 ديسمبر 2026 | من حسابه |
 
 `src/assets/scene/backdrop.webp` مشتقة من `03-background-empty.jpeg`.
 
