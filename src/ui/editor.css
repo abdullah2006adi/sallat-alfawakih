@@ -1,0 +1,228 @@
+/* شاشة «تعديل الأسئلة» */
+.corner.edit {
+  left: auto;
+  right: max(env(safe-area-inset-right), calc(14px * var(--u)));
+}
+.corner.edit .btn {
+  min-height: calc(42px * var(--u));
+  padding: 0 calc(15px * var(--u));
+  font-size: calc(14.5px * var(--u));
+}
+/* على الشاشات الكبيرة تصغر الخانات قليلاً، فيظهر من الأسئلة أكثر */
+.editor {
+  --small: min(var(--u), 1.5);
+  z-index: 2;
+}
+.editor .panel {
+  --u: var(--small);
+  width: min(100%, calc(900px * var(--u)));
+  height: 100%;
+  padding-inline: calc(15px * var(--u));
+}
+.editor header,
+.editor footer,
+.editor .tools,
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(7px * var(--u));
+}
+.editor .tools {
+  margin-inline-start: auto;
+}
+.editor footer {
+  justify-content: center;
+}
+.editor .count {
+  font-size: calc(13px * var(--u));
+  font-weight: 600;
+  color: #cbb98c;
+}
+.editor .btn {
+  min-height: calc(32px * var(--u));
+  padding: 0 calc(13px * var(--u));
+  font-size: calc(13px * var(--u));
+}
+.editor footer .btn {
+  min-height: calc(36px * var(--u));
+  min-width: calc(110px * var(--u));
+  font-size: calc(15px * var(--u));
+}
+.strip[hidden],
+.note[hidden] {
+  display: none;
+}
+.strip {
+  padding: calc(6px * var(--u)) calc(12px * var(--u));
+  border-radius: calc(11px * var(--u));
+  background: rgba(112, 74, 22, 0.75);
+  font-size: calc(13.5px * var(--u));
+  font-weight: 700;
+  line-height: 1.6;
+}
+.strip .btn:first-of-type {
+  margin-inline-start: auto;
+}
+.editor .scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: calc(3px * var(--u)) calc(5px * var(--u));
+}
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: calc(9px * var(--u));
+  list-style: none;
+}
+.card {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: calc(6px * var(--u)) calc(14px * var(--u));
+  padding: calc(8px * var(--u)) calc(12px * var(--u)) calc(10px * var(--u));
+  border-radius: calc(12px * var(--u));
+  background: rgba(255, 240, 200, 0.07);
+  box-shadow: inset 0 0 0 max(1px, calc(1px * var(--u))) rgba(184, 156, 103, 0.3);
+}
+.card.bad {
+  box-shadow: inset 0 0 0 max(1.5px, calc(1.8px * var(--u))) #d9774a;
+}
+.card .label {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: calc(22px * var(--u));
+  font-size: calc(12.5px * var(--u));
+  font-weight: 700;
+  color: #dcc997;
+}
+.card .mini {
+  width: 1em;
+  height: 1em;
+}
+.card .correct .mini {
+  color: #b9d36c;
+}
+.card .wrong .mini {
+  color: #ec9a72;
+}
+.ask,
+.sides,
+.side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sides {
+  gap: calc(6px * var(--u));
+}
+.drop {
+  margin-inline-start: auto;
+  width: calc(26px * var(--u));
+  height: calc(26px * var(--u));
+  padding: calc(4px * var(--u));
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #d9a184;
+  cursor: pointer;
+}
+.cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(5px * var(--u));
+}
+.card textarea,
+.card input {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 0;
+  padding: calc(3px * var(--u)) calc(9px * var(--u));
+  border: max(1px, calc(1.3px * var(--u))) solid #8a6a3a;
+  border-radius: calc(8px * var(--u));
+  background: #fbf0d6;
+  color: #33200b;
+  font: 700 max(14px, calc(13.5px * var(--u))) / 1.6 Cairo, Amiri, sans-serif;
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: manipulation;
+}
+.card textarea {
+  width: 100%;
+  min-height: calc(62px * var(--u));
+  resize: none;
+  field-sizing: content;
+}
+.card .correct input {
+  border-color: #7f9a3c;
+}
+.card .wrong input {
+  border-color: #b9673f;
+}
+.card input:placeholder-shown {
+  background: rgba(251, 240, 214, 0.16);
+  color: #fbf0d3;
+  text-align: center;
+}
+.card input::placeholder {
+  color: #dcc997;
+  opacity: 1;
+}
+.card input:focus::placeholder {
+  color: transparent;
+}
+.card input:focus {
+  background: #fff8e6;
+  color: #33200b;
+  text-align: start;
+}
+.note {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(4px * var(--u)) calc(10px * var(--u));
+  font-size: calc(12.5px * var(--u));
+  font-weight: 600;
+  line-height: 1.6;
+  color: #ffc9a8;
+}
+.note button {
+  padding: calc(2px * var(--u)) calc(10px * var(--u));
+  border: max(1px, calc(1.2px * var(--u))) solid #b89c67;
+  border-radius: 99px;
+  background: rgba(38, 45, 28, 0.85);
+  color: #fbf0d3;
+  font-weight: 700;
+  cursor: pointer;
+}
+.plus {
+  box-sizing: border-box;
+  width: calc(40px * var(--u));
+  height: calc(40px * var(--u));
+  padding: calc(8px * var(--u));
+  border: max(1.3px, calc(1.5px * var(--u))) solid #ffe3a0;
+  border-radius: 50%;
+  background: linear-gradient(#ffd778, #e09c34 62%, #c47d1f);
+  color: #3a2005;
+  cursor: pointer;
+}
+.plus svg,
+.drop svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* جوال بالطول: كل خانة تحت الأخرى */
+@media (max-aspect-ratio: 1/1) {
+  .card {
+    grid-template-columns: 1fr;
+  }
+  .card textarea {
+    min-height: calc(48px * var(--u));
+  }
+  .editor .tools {
+    margin: 0;
+  }
+}

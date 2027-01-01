@@ -91,15 +91,20 @@ export class Bridge {
   }
 
   /** الأسئلة المكتوبة في وسم الصفحة، ثم أسئلة التجربة. */
-  local(): LessonSet {
+  page(): unknown {
     const tag = document.getElementById('lesson')?.textContent?.trim();
-    if (!tag) return parseLesson(SAMPLE_LESSON);
+    if (!tag) return SAMPLE_LESSON;
     try {
       const data: unknown = JSON.parse(tag);
-      return parseLesson(isObj(data) && 'bins' in data ? fromPlatform(data) : data);
+      return isObj(data) && 'bins' in data ? fromPlatform(data) : data;
     } catch {
-      return { ...parseLesson(null), error: 'أسئلة الصفحة مكتوبة بصيغة غير صحيحة.' };
+      return undefined;
     }
+  }
+
+  local(): LessonSet {
+    const data = this.page();
+    return data === undefined ? { ...parseLesson(null), error: 'أسئلة الصفحة مكتوبة بصيغة غير صحيحة.' } : parseLesson(data);
   }
 
   result(r: RoundResult, rejected: RejectedQuestion[]): ResultMessage {

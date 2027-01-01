@@ -10,6 +10,9 @@ export interface Question {
   sacred?: boolean;
 }
 
+/** سؤال كما يُكتب في شاشة التعديل أو في إكسل، قبل فحصه. */
+export type Draft = Omit<Question, 'id'>;
+
 export interface RejectedQuestion {
   index: number;
   text: string;
@@ -42,6 +45,17 @@ function answers(v: unknown): string[] | null {
     out.push(s);
   }
   return out;
+}
+
+/** أسئلة الرسالة كما كُتبت، ولو كانت ناقصة. */
+export function draftsOf(data: unknown): Draft[] {
+  if (!isObj(data) || !Array.isArray(data.questions)) return [];
+  return data.questions.filter(isObj).map((q) => ({
+    text: typeof q.text === 'string' ? q.text.trim() : '',
+    correct: answers(q.correct) ?? [],
+    wrong: answers(q.wrong) ?? [],
+    ...(typeof q.sacred === 'boolean' ? { sacred: q.sacred } : {}),
+  }));
 }
 
 export function parseLesson(data: unknown): LessonSet {

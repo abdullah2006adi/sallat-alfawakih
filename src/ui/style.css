@@ -1,5 +1,6 @@
 @import './hud.css';
 @import './screens.css';
+@import './editor.css';
 html,
 body {
   margin: 0;

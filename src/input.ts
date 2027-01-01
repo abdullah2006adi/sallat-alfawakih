@@ -37,13 +37,15 @@ export class Input {
     on(document, 'pointermove', this.move);
     on(document, 'pointerup', this.up);
     on(document, 'pointercancel', this.up);
-    on(root, 'contextmenu', (e) => e.preventDefault());
-    on(root, 'selectstart', (e) => e.preventDefault());
+    // خانات الكتابة يُحدَّد نصها ويُلصق فيها
+    const typing = (e: Event) => e.target instanceof Element && e.target.closest('input, textarea') !== null;
+    on(root, 'contextmenu', (e) => typing(e) || e.preventDefault());
+    on(root, 'selectstart', (e) => typing(e) || e.preventDefault());
     on(root, 'dragstart', (e) => e.preventDefault());
     on(document, 'touchmove', this.block);
     for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, (e) => e.preventDefault(), { passive: false });
     on(document, 'keydown', (e) => {
-      if (e.code !== 'Space' || (e.target as HTMLElement).closest?.('button, input, select, a, [role=slider]')) return;
+      if (e.code !== 'Space' || (e.target as HTMLElement).closest?.('button, input, textarea, select, a, [role=slider]')) return;
       e.preventDefault();
       this.buttons.add('space');
       this.onGesture?.();

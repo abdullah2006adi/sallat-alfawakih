@@ -2,10 +2,11 @@
 import { BASKET, BRIDGE, STEP, type Level } from './config';
 import { GameAudio } from './audio/audio';
 import * as cues from './audio/cues';
+import { loadBank, saveBank } from './bank';
 import { Bridge } from './bridge/bridge';
 import { FRUITS, type FruitKind } from './core/fruits';
 import { clamp } from './core/math';
-import type { LessonSet } from './core/questions';
+import { draftsOf, parseLesson, type Draft, type LessonSet } from './core/questions';
 import { Sim, type SimEvent } from './core/sim';
 import { View } from './core/view';
 import { Input } from './input';
@@ -60,6 +61,7 @@ export class App {
   world!: World;
   paused = false;
   lesson: LessonSet;
+  private bank: Draft[] | null; // أسئلة كتبها صاحب اللعبة
   private acc = 0;
   private last = 0;
   private lines = 1;
@@ -91,13 +93,15 @@ export class App {
         proceed: () => this.bridge.proceed(),
         settings: () => this.applySettings(),
         click: () => this.audio.play('click'),
+        editor: { save: (list) => this.edit(list), original: () => draftsOf(this.bridge.page()), closed: () => this.home() },
       },
       this.settings,
     );
     this.probe = document.createElement('div');
     this.probe.className = 'safe';
     ui.append(this.hud.root, this.screens.root, this.probe);
-    this.lesson = this.bridge.local();
+    this.bank = this.bridge.embedded ? null : loadBank();
+    this.lesson = this.ownLesson();
     this.bridge.onLesson = (set) => {
       this.lesson = set;
       if (this.mode !== 'loading') this.home();
@@ -122,6 +126,20 @@ export class App {
     });
     stage.canvas.addEventListener('webglcontextrestored', () => this.stage.relight());
     this.applySettings(false);
+  }
+
+  /** أسئلة اللعبة حين تُفتح وحدها: ما كتبه صاحبها، وإلا فأسئلة الصفحة. */
+  private ownLesson(): LessonSet {
+    const page = this.bridge.local();
+    const own = this.bank && parseLesson({ questions: this.bank });
+    return own && !own.error ? { ...own, level: page.level } : page;
+  }
+
+  private edit(list: Draft[]): boolean {
+    const same = JSON.stringify(list) === JSON.stringify(draftsOf(this.bridge.page()));
+    this.bank = same ? null : list;
+    this.lesson = this.ownLesson();
+    return saveBank(this.bank);
   }
 
   private wakeAudio() {
@@ -149,7 +167,7 @@ export class App {
     this.world?.setView(view);
     this.sim?.setView(view);
     this.root.style.setProperty('--u', String(clamp(Math.min(w / 844, h / 390), 0.8, 2.2)));
-    this.rotate = touch && h > w * 1.05;
+    this.rotate = touch && h > w * 1.05 && !this.screens.editing; // الكتابة أسهل والجوال بالطول
     this.screens.showRotate(this.rotate);
     if (this.rotate) this.input.release();
   }
@@ -202,7 +220,7 @@ export class App {
     }
     this.mode = 'start';
     this.fit();
-    this.screens.showStart(this.lesson, this.settings.level);
+    this.screens.showStart(this.lesson, this.settings.level, this.bridge.embedded ? null : () => this.bank ?? draftsOf(this.bridge.page()));
   }
 
   private begin(level: Level) {

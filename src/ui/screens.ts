@@ -1,10 +1,11 @@
 // الشاشات فوق المشهد الحي: التحميل، والبداية، والشرح، والإيقاف، والنتيجة، والإعدادات، والمصادر، وتدوير الجهاز.
 import { LEVELS, type Level } from '../config';
-import { roundSeconds, type LessonSet } from '../core/questions';
+import { roundSeconds, type Draft, type LessonSet } from '../core/questions';
 import type { RoundResult } from '../core/sim';
 import { CREDITS } from '../credits';
 import type { Settings } from '../settings';
 import { el, icon, ICON, type Child } from './dom';
+import { Editor, type EditorActions } from './editor';
 import { clock, fontOf, questionsOf } from './text';
 
 export const LEVEL_IDS: Level[] = ['easy', 'medium', 'hard'];
@@ -19,6 +20,7 @@ export interface Actions {
   proceed: () => void;
   settings: (s: Settings) => void;
   click: () => void;
+  editor: Omit<EditorActions, 'click'>;
 }
 
 export class Screens {
@@ -38,8 +40,11 @@ export class Screens {
   private readonly percent = this.status.querySelector('span')!;
   private readonly fallen = [...this.loading.querySelectorAll('.f')];
   private level: Level = 'medium';
+  private readonly editor: Editor;
 
   constructor(private readonly on: Actions, private readonly settings: Settings) {
+    this.editor = new Editor({ ...on.editor, click: on.click });
+    this.root.append(this.editor.root);
     this.turn.append(el('div', { cls: 'box' }, icon('phone', 'icon spin'), el('h2', {}, 'أدر جهازك إلى الوضع العرضي'), el('p', {}, 'توقف الوقت، ويعود حين تعود الشاشة عرضية.')));
   }
 
@@ -86,15 +91,20 @@ export class Screens {
   }
 
   get open(): boolean {
-    return [this.options, this.credits].some((s) => !s.hidden);
+    return this.editing || [this.options, this.credits].some((s) => !s.hidden);
+  }
+
+  get editing(): boolean {
+    return this.editor.visible;
   }
 
   hideAll() {
     this.closeLoading();
-    for (const s of [this.start, this.guide, this.paused, this.result, this.options, this.credits, this.error]) s.hidden = true;
+    for (const s of [this.start, this.guide, this.paused, this.result, this.options, this.credits, this.error, this.editor.root]) s.hidden = true;
   }
 
-  showStart(set: LessonSet, last: Level) {
+  /** edit: الأسئلة المعروضة في شاشة التعديل. وداخل الدرس لا تُعدَّل، فلا يظهر زرها. */
+  showStart(set: LessonSet, last: Level, edit: (() => Draft[]) | null) {
     this.hideAll();
     this.level = set.level ?? last;
     const go = this.button('ابدأ اللعب', 'play', () => this.on.start(this.level), 'main');
@@ -119,17 +129,19 @@ export class Screens {
       info.replaceChildren(`${questionsOf(set.questions.length)} في `, el('b', { dir: 'ltr' }, clock(s, false)), ' دقيقة');
     };
     tell();
-    this.start.replaceChildren(
+    const parts: Child[] = [
       el('div', { cls: 'box' }, this.title(), el('p', { cls: 'lead' }, 'التقط الإجابات الصحيحة بسلتك، ودع الخاطئة تمرّ')),
       el('div', { cls: 'box foot' },
         el('div', { cls: 'row' }, set.level ? null : el('div', { cls: 'levels', role: 'radiogroup', 'aria-label': 'المستوى' }, ...cards), go),
         info,
       ),
+      edit && el('div', { cls: 'corner edit' }, this.button('تعديل الأسئلة', 'pencil', () => this.editor.show(edit()))),
       el('div', { cls: 'corner' },
         el('button', { cls: 'round-btn', type: 'button', 'aria-label': 'الإعدادات', html: ICON.gear, onclick: () => (this.on.click(), this.showSettings()) }),
         el('button', { cls: 'round-btn', type: 'button', 'aria-label': 'المصادر', html: ICON.book, onclick: () => (this.on.click(), this.showCredits()) }),
       ),
-    );
+    ];
+    this.start.replaceChildren(...parts.filter((x): x is Node => x instanceof Node));
     this.swap(this.start, true);
   }
 
@@ -279,6 +291,7 @@ export class Screens {
 
   /** يغلق اللوحة العليا إن وُجدت، لمفتاح Esc. */
   back(): boolean {
+    if (this.editing) return this.editor.leave(), true;
     for (const s of [this.options, this.credits]) {
       if (s.hidden) continue;
       s.hidden = true;
