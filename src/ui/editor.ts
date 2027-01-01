@@ -1,6 +1,6 @@
 // شاشة «تعديل الأسئلة»: بطاقة لكل سؤال، فيها نصه وبجانبه الإجابات الصحيحة وتحتها غير الصحيحة، وإدراج قائمة من إكسل.
 import { parseLesson, type Draft } from '../core/questions';
-import { draftsFrom, readSheet, SheetError, splitCells, writeSheet } from '../core/sheet';
+import { ColumnsError, draftsFrom, readSheet, SheetError, splitCells, writeSheet } from '../core/sheet';
 import { el, icon, ICON, type Child } from './dom';
 import { questionsOf } from './text';
 
@@ -20,6 +20,9 @@ export interface EditorActions {
 }
 
 const empty = (q: Draft) => !q.text && !q.correct.length && !q.wrong.length;
+
+/** جدول منسوخ: صفوف فيها أكثر من عمود. */
+const isTable = (text: string) => text.includes('\t') && splitCells(text.trimEnd(), '\t').length > 1;
 
 /** ما يمنع السؤال من اللعب. allow: لفظ مشترك يجيزه المعلم بعد مراجعته. */
 export function problemOf(q: Draft): { message: string; sacred: boolean; allow: boolean } | null {
@@ -51,7 +54,8 @@ class Card {
       this.boxes('correct')[0].focus();
     });
     this.text.addEventListener('paste', (e) => {
-      if (on.rows(e.clipboardData?.getData('text/plain') ?? '')) e.preventDefault();
+      const text = e.clipboardData?.getData('text/plain') ?? '';
+      if (text.includes('\t') && on.rows(text)) e.preventDefault();
     });
     for (const side of ['correct', 'wrong'] as const) {
       for (const a of q[side]) this.add(side, a);
@@ -104,6 +108,7 @@ class Card {
     // خلايا أو أسطر منسوخة: لكل إجابة خانة
     box.addEventListener('paste', (e) => {
       const text = e.clipboardData?.getData('text/plain') ?? '';
+      if (isTable(text) && this.on.rows(text)) return e.preventDefault();
       const parts = text.split(/[\t\r\n]+/).map((x) => x.trim()).filter(Boolean);
       if (parts.length < 2) return;
       e.preventDefault();
@@ -163,14 +168,20 @@ export class Editor {
       this.file.value = ''; // ليُختار الملف نفسه مرة أخرى بعد تعديله
     });
     this.scroll.append(this.list);
+    // اللصق في أي موضع من الشاشة، لا في خانة بعينها
+    document.addEventListener('paste', (e) => {
+      if (!this.visible || e.defaultPrevented || (e.target as Element).closest?.('input, textarea')) return;
+      if (this.paste(e.clipboardData?.getData('text/plain') ?? '')) e.preventDefault();
+    });
     this.root.append(
       el('div', { cls: 'panel' },
         el('header', {},
           el('h2', {}, 'تعديل الأسئلة'),
           this.count,
           el('div', { cls: 'tools' },
-            this.button('إدراج من إكسل', 'sheet', () => this.file.click()),
-            this.button('تنزيل نموذج إكسل', 'download', () => this.download()),
+            this.button('لصق من إكسل', 'paste', () => this.ask(), 'main'),
+            this.button('إدراج ملف إكسل', 'sheet', () => this.file.click()),
+            this.button('تنزيل نموذج', 'download', () => this.download()),
             this.button('الأسئلة الأصلية', 'again', () => this.fill(this.on.original(), true)),
           ),
         ),
@@ -182,8 +193,8 @@ export class Editor {
     );
   }
 
-  private button(label: string, name: keyof typeof ICON, run: () => void, cls = ''): HTMLElement {
-    return el('button', { cls: `btn ${cls}`, type: 'button', onclick: () => (this.on.click(), run()) }, icon(name), el('span', {}, label));
+  private button(label: string, name: keyof typeof ICON | null, run: () => void, cls = ''): HTMLElement {
+    return el('button', { cls: `btn ${cls}`, type: 'button', onclick: () => (this.on.click(), run()) }, name && icon(name), el('span', {}, label));
   }
 
   get visible(): boolean {
@@ -284,23 +295,44 @@ export class Editor {
   // ---------- إكسل ----------
 
   private async open(f: File) {
+    let bytes: Uint8Array;
     try {
-      this.offer(readSheet(new Uint8Array(await f.arrayBuffer())));
-    } catch (e) {
-      if (!(e instanceof SheetError)) console.error(e);
-      this.say(e instanceof SheetError ? e.message : 'تعذرت قراءة الملف.');
+      bytes = new Uint8Array(await f.arrayBuffer());
+    } catch {
+      return this.say('تعذرت قراءة الملف.');
     }
+    this.load((right) => readSheet(bytes, right));
   }
 
-  /** صفوف منسوخة من إكسل تُلصق في خانة السؤال. */
+  /** خانة كبيرة تُلصق فيها الخلايا. */
+  private ask() {
+    const box = el('textarea', { rows: '3', placeholder: 'الصق هنا', 'aria-label': 'خلايا منسوخة من إكسل' });
+    // لا يُنتظر زر: ما إن تصل الخلايا حتى تُقرأ
+    box.addEventListener('input', (e) => {
+      if ((e as InputEvent).inputType === 'insertFromPaste' || box.value.includes('\t')) this.paste(box.value);
+    });
+    this.say('حدّد الخلايا في إكسل وانسخها (Ctrl+C)، ثم الصقها هنا (Ctrl+V). ترتيب الأعمدة: السؤال، ثم الإجابات الصحيحة، ثم غير الصحيحة.', this.button('إلغاء', 'cross', () => this.say('')), box);
+    box.focus();
+  }
+
+  /** خلايا منسوخة من إكسل. */
   private paste(text: string): boolean {
-    if (!text.includes('\t')) return false;
+    return text.trim() !== '' && this.load((right) => draftsFrom(splitCells(text, '\t'), right));
+  }
+
+  private load(read: (right?: number) => Draft[], right?: number): boolean {
     try {
-      const list = draftsFrom(splitCells(text));
+      const list = read(right);
       if (!list.length) return false;
       this.offer(list);
     } catch (e) {
-      this.say(e instanceof SheetError ? e.message : 'تعذرت قراءة الخلايا المنسوخة.');
+      if (e instanceof ColumnsError) {
+        const most = Math.min(e.width - 2, 10);
+        this.say('كم عموداً للإجابات الصحيحة بعد عمود السؤال؟', ...Array.from({ length: most }, (_, i) => this.button(String(i + 1), null, () => this.load(read, i + 1))), this.button('إلغاء', 'cross', () => this.say('')));
+      } else {
+        if (!(e instanceof SheetError)) console.error(e);
+        this.say(e instanceof SheetError ? e.message : 'تعذرت قراءة الأسئلة.');
+      }
     }
     return true;
   }

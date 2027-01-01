@@ -64,6 +64,10 @@
 .strip .btn:first-of-type {
   margin-inline-start: auto;
 }
+.strip textarea {
+  width: 100%;
+  resize: none;
+}
 .editor .scroll {
   flex: 1;
   min-height: 0;
@@ -133,6 +137,7 @@
   flex-wrap: wrap;
   gap: calc(5px * var(--u));
 }
+.strip textarea,
 .card textarea,
 .card input {
   box-sizing: border-box;

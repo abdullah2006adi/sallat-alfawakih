@@ -6,6 +6,12 @@ import { plain } from './sacred';
 type Row = string[];
 /** رسالتها عربية تُعرض كما هي. */
 export class SheetError extends Error {}
+/** أعمدة كثيرة بلا عناوين، فلا يُعرف أين تنتهي الإجابات الصحيحة. */
+export class ColumnsError extends SheetError {
+  constructor(readonly width: number) {
+    super(`اكتب في الصف الأول عناوين الأعمدة: ${HEADINGS}. ويمكنك تنزيل النموذج وملؤه.`);
+  }
+}
 
 const LIMIT = 10 * 1024 * 1024;
 const HEADINGS = 'السؤال، والإجابات الصحيحة، والإجابات غير الصحيحة';
@@ -67,10 +73,10 @@ function sheetsOf(bytes: Uint8Array): Row[][] {
 // ---------- قراءة النص المفصول ----------
 
 /** خلايا منسوخة من إكسل، أو ملف csv. */
-export function splitCells(text: string): Row[] {
+export function splitCells(text: string, by?: string): Row[] {
   const s = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const first = s.slice(0, s.indexOf('\n') < 0 ? undefined : s.indexOf('\n'));
-  const mark = s.includes('\t') ? '\t' : first.split(';').length > first.split(',').length ? ';' : ',';
+  const mark = by ?? (s.includes('\t') ? '\t' : first.split(';').length > first.split(',').length ? ';' : ',');
   const rows: Row[] = [[]];
   let cell = '';
   let quoted = false;
@@ -112,7 +118,8 @@ function heading(cell: string): Kind | null {
   return /^(?:نص )?(?:ال)?(?:سوال|اسيلة)/.test(p) || /^question/.test(low) ? 'text' : null;
 }
 
-export function draftsFrom(rows: Row[]): Draft[] {
+/** right: عدد أعمدة الإجابات الصحيحة بعد عمود السؤال، حين لا عناوين. */
+export function draftsFrom(rows: Row[], right = 0): Draft[] {
   const width = Math.max(0, ...rows.map((r) => r.reduce((n, c, i) => (c.trim() ? i + 1 : n), 0)));
   if (!width) return [];
   // صف العناوين قد يسبقه عنوان للقائمة كلها
@@ -129,8 +136,9 @@ export function draftsFrom(rows: Row[]): Draft[] {
       if (cell.trim()) last = heading(cell);
       kinds.push(last === 'text' && !cell.trim() ? null : last);
     }
-  } else if (width <= 3) kinds.push('text', 'correct', 'wrong');
-  else throw new SheetError(`اكتب في الصف الأول عناوين الأعمدة: ${HEADINGS}. ويمكنك تنزيل النموذج وملؤه.`);
+  } else if (right) for (let i = 0; i < width; i++) kinds.push(i === 0 ? 'text' : i <= right ? 'correct' : 'wrong');
+  else if (width <= 3) kinds.push('text', 'correct', 'wrong');
+  else throw new ColumnsError(width);
 
   const data = rows.slice(top + 1);
   const used = (k: Kind) => kinds.filter((x, i) => x === k && data.some((r) => r[i]?.trim())).length;
@@ -156,14 +164,14 @@ export function draftsFrom(rows: Row[]): Draft[] {
   return out;
 }
 
-export function readSheet(bytes: Uint8Array): Draft[] {
+export function readSheet(bytes: Uint8Array, right = 0): Draft[] {
   if (bytes.length > LIMIT) throw new SheetError('الملف أكبر من 10 ميجابايت.');
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new SheetError('هذا ملف قديم (xls) أو محمي بكلمة مرور. احفظه من إكسل بصيغة xlsx، ثم أعد إدراجه.');
   const sheets = bytes[0] === 0x50 && bytes[1] === 0x4b ? sheetsOf(bytes) : [splitCells(decode(bytes))];
   let problem: unknown;
   for (const rows of sheets) {
     try {
-      const list = draftsFrom(rows);
+      const list = draftsFrom(rows, right);
       if (list.length) return list;
     } catch (e) {
       problem ??= e;

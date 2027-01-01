@@ -38,6 +38,7 @@ export const ICON = {
   book: svg('<path d="M12 6.2C10 4.6 7 4.2 3.6 4.6v13.6c3.4-.4 6.4 0 8.4 1.6 2-1.6 5-2 8.4-1.6V4.6c-3.4-.4-6.4 0-8.4 1.6zM12 6.2v13.6"/>'),
   pencil: svg('<path d="M4.5 19.5l.9-4.3L16.2 4.4a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.8 18.6zM14.4 6.2l3.4 3.4"/>'),
   plus: svg('<path d="M12 4.5v15M4.5 12h15" stroke-width="3"/>'),
+  paste: svg('<rect x="5" y="4.6" width="14" height="16" rx="2"/><path d="M9 3h6v3.4H9zM8.6 11h6.8M8.6 15h6.8"/>'),
   sheet: svg('<rect x="3.6" y="4" width="16.8" height="16" rx="2"/><path d="M3.6 9.4h16.8M3.6 14.6h16.8M9.4 4v16"/>'),
   download: svg('<path d="M12 4v10.5M7.4 10.4L12 15l4.6-4.6M4.5 19.5h15"/>'),
   trash: svg('<path d="M4.5 6.8h15M9.4 6.6V4.4h5.2v2.2M6.6 7l.8 12.6h9.2L17.4 7M10.2 10.6v5.4M13.8 10.6v5.4"/>'),

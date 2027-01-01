@@ -2,7 +2,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'three/addons/libs/fflate.module.js';
 import { describe, expect, it } from 'vitest';
 import { draftsOf, parseLesson, SAMPLE_LESSON, type Draft } from '../src/core/questions';
-import { draftsFrom, readSheet, SheetError, splitCells, writeSheet } from '../src/core/sheet';
+import { ColumnsError, draftsFrom, readSheet, SheetError, splitCells, writeSheet } from '../src/core/sheet';
 import { problemOf } from '../src/ui/editor';
 
 const q = (text: string, correct: string[], wrong: string[]): Draft => ({ text, correct, wrong });
@@ -51,6 +51,15 @@ describe('إكسل', () => {
     expect(readSheet(strToU8('\uFEFFالسؤال;الصحيحة;الخاطئة\r\nس؟;نعم;لا\r\n'))).toEqual([q('س؟', ['نعم'], ['لا'])]);
     // «س,ص,ل» بترميز ويندوز العربي
     expect(readSheet(new Uint8Array([0xd3, 0x2c, 0xd5, 0x2c, 0xe1]))).toEqual([q('س', ['ص'], ['ل'])]);
+  });
+
+  it('أعمدة كثيرة بلا عناوين: يُسأل عن عدد الصحيح', () => {
+    const rows = splitCells('أيٌّ من الحواس؟\tالسمع\tالبصر\tالمشي\tالنوم\r\nأيٌّ من الفصول؟\tالصيف\t\tالليل\t\r\n', '\t');
+    expect(() => draftsFrom(rows)).toThrow(ColumnsError);
+    expect(draftsFrom(rows, 2)).toEqual(two);
+  });
+  it('فاصلة في عمود واحد منسوخ لا تقسمه', () => {
+    expect(draftsFrom(splitCells('ما الأصح, هذا أم ذاك؟', '\t'))).toEqual([q('ما الأصح, هذا أم ذاك؟', [], [])]);
   });
 
   it('رسالة مفهومة لكل ملف لا يُقرأ', () => {
